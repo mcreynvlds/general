@@ -15,7 +15,7 @@ Ask a zoning bylaw questions in plain English, and find out how many units a lot
 ## What it does
 
 - **Ask the bylaw:** Claude looks up the rules and answers with citations. Citations it never looked up are flagged.
-- **What fits on a lot:** maximum units, the binding rule, the working for each rule, and the same lot in other zones.
+- **What fits on a lot:** drag the lot size and see it redrawn, with maximum units, the binding rule, the working for each rule, and the same lot in other zones.
 - **Check a building:** each rule passed, or missed and by how much.
 - **Many lots and what-ifs:** total capacity from a CSV, before and after changing one rule.
 
@@ -46,6 +46,8 @@ question -> assistant.py (Claude) -> search, zone and calculator tools -> cited 
 forms    -> server.py             -> engine.py (plain arithmetic)      -> units and binding rule
                                      store.py (data/<municipality>/*.json)
 ```
+
+The page uses `static/engine.js`, a copy of the calculator that responds while you drag. `tests/test_parity.py` fails if it disagrees with `engine.py`, so change both together. `python -m app.export dist` writes the page as static files.
 
 ## Add a municipality
 

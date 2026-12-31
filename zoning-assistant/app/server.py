@@ -105,6 +105,22 @@ def index():
     return FileResponse(ROOT / "static" / "index.html")
 
 
+@app.get("/engine.js")
+def engine_js():
+    return FileResponse(ROOT / "static" / "engine.js", media_type="text/javascript")
+
+
+def page_data() -> list[dict]:
+    """Everything the page needs. app/export.py writes the same thing to a file."""
+    return [{"slug": s, **b.meta, "sections": b.sections, "standards": STANDARDS, "zones": list(b.zones.values())}
+            for s, b in BYLAWS.items()]
+
+
+@app.get("/bylaws.json")
+def bylaws_json():
+    return page_data()
+
+
 @app.get("/api/bylaws")
 def bylaws():
     return [{"slug": s, **b.meta, "sections": len(b.sections), "standards": STANDARDS, "zones": list(b.zones.values())}
