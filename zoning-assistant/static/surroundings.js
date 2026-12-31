@@ -60,7 +60,7 @@
   const around = (city, [x, y], reach = REACH) => city.tiles.filter(n => {const [i, j] = n.split("_").map(v => v * city.tile), c = city.tile; return Math.hypot(Math.max(i - x, 0, x - i - c), Math.max(j - y, 0, y - j - c)) < reach});
   // One map around a point, from [name, tile] pairs. Steps in a line are decimetres from the point before.
   function join(city, tiles, at) {
-    const out = {name: city.name, credit: city.credit, lat: city.center[1] + at[1] / 110540, at, buildings: [], streets: [], water: [], parks: [], beach: [], creeks: [], rails: [], trees: []}, seen = new Set();
+    const out = {name: city.name, credit: city.credit, lat: city.center[1] + at[1] / 110540, at, buildings: [], streets: [], water: [], parks: [], beach: [], creeks: [], rails: [], trees: [], zones: []}, seen = new Set();
     for (const [name, t] of tiles) {
       const [i, j] = name.split("_").map(v => v * city.tile), ox = i - at[0], oy = j - at[1];
       const line = l => {const r = []; let x = 0, y = 0; for (let k = 0; k < l.length; k += 2) {x += l[k]; y += l[k + 1]; r.push([ox + x / 10, oy + y / 10])} return r}, once = k => !seen.has(k) && seen.add(k);
@@ -68,17 +68,23 @@
       for (const [k, cls, n, l] of t.r || []) if (once(k)) out.streets.push({name: t.names[n], w: ROAD[cls] || 8, minor: MINOR.has(cls), pts: line(l)});
       for (const [k, l] of t.l || []) if (once(k)) out.rails.push(line(l));
       for (const [k, to] of [["w", "water"], ["p", "parks"], ["s", "beach"]]) for (const r of t[k] || []) out[to].push(r.map(line));
+      for (const [k, ...r] of t.z || []) out.zones.push([t.zones[k], r.map(line)]);
       for (const l of t.c || []) out.creeks.push(line(l)); for (const l of t.t || []) out.trees.push(line(l)[0]);
     }
     trim(out, 1000); return out;
   }
+  // The city's zones at a point on the map, each [code, name, [special provisions], [holds], bylaw].
+  const zonesAt = (map, [x, y]) => {const out = new Map(); for (const [z, r] of map.zones || []) if (inside(r[0], x, y) && !r.slice(1).some(h => inside(h, x, y))) out.set(z.join("|"), z); return [...out.values()]};
+  // A spot on the lot as a point on the map: x along the street from its middle, z back from the front line as a negative.
+  const onMap = ({o, dir}, x, z) => [o[0] - dir[1] * x + dir[0] * z, o[1] + dir[0] * x + dir[1] * z];
   const within = (city, p) => city.limits.some(r => inside(unstep(r[0]), ...p) && !r.slice(1).some(h => inside(unstep(h), ...p)));
   const unstep = l => {const r = []; let x = 0, y = 0; for (let k = 0; k < l.length; k += 2) {x += l[k]; y += l[k + 1]; r.push([x / 10, y / 10])} return r};
 
   // Address search. Every way of writing a street, "St Vincent St." or "saint vincent street", comes down to one form.
   const SHORT = {street: "st", saint: "st", avenue: "ave", av: "ave", road: "rd", drive: "dr", crescent: "cres", cr: "cres", court: "crt", ct: "crt", boulevard: "blvd", place: "pl", terrace: "terr", ter: "terr", square: "sq", circle: "cir", circ: "cir", parkway: "pkwy", pky: "pkwy", heights: "hts", gardens: "gdns", highway: "hwy", trail: "trl", tr: "trl", ln: "lane", north: "n", south: "s", east: "e", west: "w"};
   const short = w => SHORT[w] || w, words = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f.']/g, "").split(/[^a-z0-9/]+/).filter(Boolean);
-  // book is {street: [[number, x, y], ...]}. Returns the best few places, each with exact: true when the number is on file.
+  // book is {street: [[number, x, y, [zones], width, depth], ...]}. Returns the best few places, each with exact: true when
+  // the number is on file.
   function find(book, text, most = 6) {
     let t = text.trim().replace(/^(unit|suite|apt|apartment|#)\s*[\w-]+[\s,-]+(?=\d)/i, "").replace(/^[a-z]?\d+[a-z]?\s*-\s*(?=\d)/i, "").split(",")[0].replace(/(\S\s+\S.*?)\s+barrie\b.*$/i, "$1");
     const [, no, tail = "", rest] = t.match(/^(\d+)\s?([a-z]?|\d\/\d)\s+(.*)$/i) || [, "", "", t], q = words(rest), out = [];
@@ -91,8 +97,8 @@
       if (ok) hits.push([first * 4 + (w.length - full), s]);
     }
     hits.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
-    const n = no + (/\//.test(tail) ? " " + tail : tail.toUpperCase()), add = (s, [k, x, y], exact) => out.length < most && out.push({label: `${k} ${s}`, street: s, number: k, at: [x, y], exact});
-    if (!no) {for (const [, s] of hits.slice(0, most)) out.push({label: s, street: s, number: "", at: book[s][book[s].length >> 1].slice(1), exact: true}); return out}
+    const n = no + (/\//.test(tail) ? " " + tail : tail.toUpperCase()), add = (s, [k, x, y, zones, w, d], exact) => out.length < most && out.push({label: `${k} ${s}`, street: s, number: k, at: [x, y], zones, w, d, exact});
+    if (!no) {for (const [, s] of hits.slice(0, most)) out.push({label: s, street: s, number: "", at: book[s][book[s].length >> 1].slice(1, 3), exact: true}); return out}
     for (const [, s] of hits) {const a = book[s].find(a => a[0] === n); if (a) add(s, a, true)}
     const exact = out.length;
     for (const [, s] of hits.slice(0, 4)) for (const a of book[s]) if (a[0] !== n && a[0].startsWith(no)) add(s, a, false);
@@ -157,6 +163,6 @@
     }
     return low < 120 ? best : name ? nearest(map, at) : null;
   }
-  root.Surroundings = {parse, around, join, within, find, closest, along, nearest, onLot, toLot, touches, area};
+  root.Surroundings = {parse, around, join, zonesAt, onMap, within, find, closest, along, nearest, onLot, toLot, touches, area};
   if (typeof module !== "undefined") module.exports = root.Surroundings;
 })(typeof self !== "undefined" ? self : globalThis);

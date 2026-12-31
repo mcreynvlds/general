@@ -4,8 +4,8 @@
   "source": "Comprehensive Zoning By-law 2009-141, office consolidation",
   "consolidated": "2026-07-31",
   "exceptions": "13.",
-  "surroundings_name": "Downtown Barrie, real buildings",
-  "surroundings_street": "Dunlop Street East",
+  "surroundings_name": "Barrie, real buildings",
+  "start": {"at": [111.2, 232.2], "street": "Worsley Street"},
   "default_zone": "RM2",
   "sample_zones": ["R3", "RM2", "RA1-2", "MU2"],
   "not_loaded": "Zone numbers cover the residential, mixed use and downtown C1 zones. Not entered: RH, C2 to C5, industrial, institutional, open space and agricultural zones."

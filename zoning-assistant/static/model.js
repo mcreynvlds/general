@@ -284,7 +284,7 @@ float lowered(vec4 b) {
     if (b) building(g, b, s);
     g.add(lines(loop(-w / 2, -d, w / 2, 0, .2), P.ink, {opacity: 1}));
     const ex0 = -w / 2 + ss, ex1 = w / 2 - ss2, ez0 = -d + rs, ez1 = -fs;
-    if (ex1 > ex0 && ez1 > ez0) {
+    if (ex1 > ex0 && ez1 > ez0 && !s.bare) {
       g.add(lines(loop(ex0, ez0, ex1, ez1, .24), P.accent, {dash: .9, over: true, opacity: .9}));
       if (s.maxH && show.envelope) {s.env.forEach((e, i) => e.x1 > e.x0 && e.z1 > e.z0 && acrylic(g, e.x0, i ? e.y0 : .24, e.z0, e.x1, e.y1, e.z1, P.accent, .055)); const e = s.env.filter(e => e.x1 > e.x0 && e.z1 > e.z0).at(-1) || s.env[0]; label(e.x0, e.y1, e.z1, s.maxHText, "acc")}
     }
@@ -455,11 +455,11 @@ float lowered(vec4 b) {
     });
     for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {fingers.delete(e.pointerId); if (sliding && !fingers.size) {sliding = false; host.classList.remove("moving"); sunlight()} if (carry?.id === e.pointerId) letGo(t === "pointerup")});
     addEventListener("keydown", e => {if (e.key === "Escape" && carry) letGo(false)});
-    // Two fingers belong to the model alone. Without this the page scrolls under a pinch and cuts it short.
-    let gap = 0, mid = null; const between = e => [(e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2], apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    // Two fingers zoom, turn and slide, and belong to the model alone. Without this the page scrolls under a pinch and cuts it short.
+    let gap = 0, mid = null, slant = 0; const between = e => [(e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2], lean = e => Math.atan2(e.touches[1].clientY - e.touches[0].clientY, e.touches[1].clientX - e.touches[0].clientX) * 180 / Math.PI, apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     // A finger on the building moves it, so the page must not scroll under that either.
-    c.addEventListener("touchstart", e => {if (e.touches.length === 2) {gap = apart(e); mid = between(e)} if ((e.touches.length === 2 || carry) && e.cancelable) e.preventDefault()}, {passive: false});
-    c.addEventListener("touchmove", e => {if (e.touches.length !== 2 || !gap) return; if (e.cancelable) e.preventDefault(); const n = apart(e), m = between(e); if (n > 10) {api.zoom(gap / n); gap = n} slide(m[0] - mid[0], m[1] - mid[1]); mid = m}, {passive: false});
+    c.addEventListener("touchstart", e => {if (e.touches.length === 2) {gap = apart(e); mid = between(e); slant = lean(e)} if ((e.touches.length === 2 || carry) && e.cancelable) e.preventDefault()}, {passive: false});
+    c.addEventListener("touchmove", e => {if (e.touches.length !== 2 || !gap) return; if (e.cancelable) e.preventDefault(); const n = apart(e), m = between(e); if (n > 10) {api.zoom(gap / n); gap = n} slide(m[0] - mid[0], m[1] - mid[1]); mid = m; const l = lean(e), by = ((l - slant + 540) % 360) - 180; slant = l; goal.az -= by; cur.az -= by; wake()}, {passive: false});
     for (const t of ["touchend", "touchcancel"]) c.addEventListener(t, e => {if (!e.touches.length) {if (gap) sunlight(); gap = 0} else if (e.touches.length === 1 && gap) gap = -1});
     // Safari reports a trackpad pinch as its own gesture, and would zoom the whole page.
     let scale = 1; c.addEventListener("gesturestart", e => {e.preventDefault(); scale = e.scale});
@@ -478,7 +478,7 @@ float lowered(vec4 b) {
   // Real surroundings are worth seeing, so the camera starts further back.
   const base = () => data?.real && view !== "street" ? 1.5 : 1;
   const api = {
-    init, centre, sun: o => {Object.assign(light, o); return renderer ? sunlight() : 0},
+    init, centre, turn(d) {goal.az += d; if (data) aim(); wake()}, sun: o => {Object.assign(light, o); return renderer ? sunlight() : 0},
     set(d) {const first = !data || data.kind !== d.kind || !data.real !== !d.real; if (first || data.real?.place !== d.real?.place) {pan = [0, 0]; hooks.away?.(false)} data = d; if (first) zoom = base(); const n = draw(); if (renderer && !frozen) sunlight(); return n},
     view(v) {view = v; zoom = base(); pan = [0, 0]; hooks.away?.(false); const a = VIEWS[v]; goal.az = a.az + Math.round((cur.az - a.az) / 360) * 360; goal.el = a.el; if (data) aim(); wake()},
     zoom(f) {zoom = clamp(zoom * f, .45, data?.real ? 7 : 2); aim(); wake()}, show(o) {Object.assign(show, o); draw()},

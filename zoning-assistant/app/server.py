@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -124,20 +125,20 @@ def script(request: Request):
     return FileResponse(ROOT / "static" / name, media_type="text/javascript")
 
 
-# Real buildings and streets for the 3D view, where someone has added them. See app/fetch_map.py.
-MAPS = {s: p for s in BYLAWS if (p := DATA_DIR / s / "surroundings.json").exists()}
+# Map tiles, zoning and addresses, where someone has added them. See app/fetch_map.py and app/fetch_zoning.py.
+MAPS = {s: p for s in BYLAWS if (p := DATA_DIR / s / "map").is_dir()}
 
 
-@app.get("/{slug}-map.json")
-def map_json(slug: str):
-    if slug not in MAPS:
+@app.get("/{slug}-map/{name}.json")
+def map_json(slug: str, name: str):
+    if slug not in MAPS or not re.fullmatch(r"[a-z]+|-?\d+_-?\d+", name) or not (path := MAPS[slug] / f"{name}.json").exists():
         raise HTTPException(404)
-    return FileResponse(MAPS[slug], media_type="application/json")
+    return FileResponse(path, media_type="application/json")
 
 
 def page_data() -> list[dict]:
     """Everything the page needs. app/export.py writes the same thing to a file."""
-    return [{"slug": s, **b.meta, **({"surroundings": f"{s}-map.json"} if s in MAPS else {}), "sections": b.sections, "standards": STANDARDS, "zones": list(b.zones.values())}
+    return [{"slug": s, **b.meta, **({"map": f"{s}-map"} if s in MAPS else {}), "sections": b.sections, "standards": STANDARDS, "zones": list(b.zones.values())}
             for s, b in BYLAWS.items()]
 
 

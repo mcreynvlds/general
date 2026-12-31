@@ -15,5 +15,5 @@ if __name__ == "__main__":
         (out / name).parent.mkdir(exist_ok=True)
         shutil.copy(ROOT / "static" / name, out / name)
     for slug, path in MAPS.items():
-        shutil.copy(path, out / f"{slug}-map.json")
+        shutil.copytree(path, out / f"{slug}-map", dirs_exist_ok=True)
     (out / "bylaws.json").write_text(json.dumps(page_data(), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

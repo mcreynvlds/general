@@ -154,27 +154,49 @@ def test_exceptions_do_not_crowd_out_the_general_rule():
 
 
 NODE = """
-const S=require(process.argv[1]),fs=require('fs'),m=S.parse(JSON.parse(fs.readFileSync(process.argv[2],'utf8'))),r={};
-for(const n of m.names){const p=S.along(m,n,30,40);r[n]=p&&{on:S.onLot(m,p,30,40).length,front:S.toLot(p)(p.o),back:S.toLot(p)(S.nearest(m,[p.o[0]-p.dir[0],p.o[1]-p.dir[1]]).o)}}
+const S=require(process.argv[1]),fs=require('fs'),J=n=>JSON.parse(fs.readFileSync(process.argv[2]+'/'+n+'.json','utf8')),city=J('index'),start=JSON.parse(process.argv[3]),r={};
+const m=S.join(city,S.around(city,[0,0]).map(n=>[n,J(n)]),[0,0]),book=J('addresses').streets,first=t=>{const a=S.find(book,t)[0];return a&&a.exact?a.label:null};
+const lot=S.nearest(m,start.at,start.street);
+for(const n of m.names){const p=S.along(m,n,30,40);if(p)r[n]={on:S.onLot(m,p,30,40).length,front:S.toLot(p)(p.o),back:S.toLot(p)(S.nearest(m,[p.o[0]-p.dir[0],p.o[1]-p.dir[1]]).o)}}
 const bad=[{},{type:'FeatureCollection',features:[{properties:{},geometry:{type:'Point',coordinates:[604000,4915000]}}]}].map(x=>{try{S.parse(x)}catch(e){return e.message}});
 const c=[-79.69,44.39],sq=(x,y,s,p)=>({type:'Feature',properties:p,geometry:{type:'Polygon',coordinates:[[[x,y],[x+s,y],[x+s,y+s],[x,y+s],[x,y]].map(q=>[c[0]+q[0]/1e5,c[1]+q[1]/1e5])]}});
 const own=S.parse({type:'FeatureCollection',features:[sq(0,0,20,{BLDG_HEIGHT:"12.5"}),sq(40,0,20,{'building:levels':'4',building:'yes'}),sq(80,0,20,{height:"30'",building:'yes'}),sq(0,40,20,{landuse:'retail'}),sq(0,90,20,{building:'yes'})]});
-console.log(JSON.stringify({n:m.buildings.length,guessed:m.guessed,credit:m.credit,r,bad,own:own.buildings.map(b=>+b.h.toFixed(2)).sort((a,b)=>a-b)}));
+const typed=["70 Collier St","70 collier street, barrie, on L4M 1G8","unit 5, 70 collier","9 layton cres","70 Collier Rd N, Toronto","zzzz"].map(first);
+console.log(JSON.stringify({n:m.buildings.length,credit:m.credit,r,bad,typed,near:S.find(book,"71 collier").map(a=>a.exact),start:{street:lot.street,zones:S.zonesAt(m,S.onMap(lot,0,-20)).map(z=>z[0]),on:S.onLot(m,lot,30,40).length},far:S.around(city,[90000,0]).length,own:own.buildings.map(b=>+b.h.toFixed(2)).sort((a,b)=>a-b)}));
 """
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
 def test_surroundings():
-    path = DATA_DIR / "barrie" / "surroundings.json"
-    out = json.loads(subprocess.run(["node", "-e", NODE, str(DATA_DIR.parent / "static" / "surroundings.js"), str(path)],
+    path = DATA_DIR / "barrie" / "map"
+    out = json.loads(subprocess.run(["node", "-e", NODE, str(DATA_DIR.parent / "static" / "surroundings.js"), str(path),
+                                     json.dumps(B.meta["start"])],
                                     capture_output=True, text=True, check=True).stdout)
-    raw = [f["properties"] for f in json.loads(path.read_text(encoding="utf-8"))["features"] if "building" in f["properties"]]
-    assert out["n"] == len(raw) and out["guessed"] == sum("height" not in p and "building:levels" not in p for p in raw)
+    assert out["n"] > 1000 and out["far"] == 0
     assert "OpenStreetMap" in out["credit"]  # the licence requires it
-    assert B.meta["surroundings_street"] in out["r"]
+    assert out["start"] == {"street": "Worsley Street", "zones": ["C1-2"], "on": 0}
+    assert out["typed"][:4] == ["70 Collier Street"] * 3 + ["9 Layton Crescent"] and out["typed"][5] is None
+    assert out["near"] and not any(out["near"])  # 71 Collier isn't on file, so its neighbours are offered instead
+    assert "Dunlop Street East" in out["r"]
     for name, p in out["r"].items():
-        assert p and p["on"] <= 3, name
         # Pointing just behind the front line puts the lot back on the same side of the street.
         assert p["back"][1] == pytest.approx(0, abs=0.5), name
     assert "GeoJSON" in out["bad"][0] and "longitude" in out["bad"][1]
     assert out["own"] == [6, 9.14, 12, 12.5]  # none on file, 30 feet, 4 storeys, 12.5 m
+
+
+def test_city_map_files_agree():
+    folder = DATA_DIR / "barrie" / "map"
+    read = lambda n: json.loads((folder / f"{n}.json").read_text(encoding="utf-8"))
+    city, book = read("index"), read("addresses")
+    assert "Open Government Licence" in city["zoning"]["credit"]  # the City's licence asks for it
+    assert {p.stem for p in folder.glob("*.json")} == {*city["tiles"], "index", "addresses"}
+    zones, places = book["zones"], [a for s in book["streets"].values() for a in s]
+    assert len(places) > 50_000 and sum(bool(a[3]) for a in places) / len(places) > 0.99
+    assert all(0 <= z < len(zones) for a in places for z in a[3])
+    # City Hall and a house: the zone comes with the address, so it needs neither the map nor the model.
+    zone = lambda street, n: [zones[z][0] for a in book["streets"][street] if a[0] == n for z in a[3]]
+    assert zone("Collier Street", "70") == ["C1-2"] and zone("Edgehill Drive", "206") == ["R2"]
+    # Most addresses are in a zone the calculator covers.
+    known = {z["code"] for z in B.zones.values()} | {z["base"] for z in B.zones.values()}
+    assert sum(any(zones[z][0].removesuffix("-WS") in known for z in a[3]) for a in places) / len(places) > 0.85

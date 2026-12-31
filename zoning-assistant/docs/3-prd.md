@@ -32,9 +32,9 @@
 | S1 | Same lot across zones | Ranked, with unknowns last | Built |
 | S2 | Many lots and rule-change what-if | Bad rows reported by line; shows where another rule cancels the gain | Built |
 | S3 | PDF loader | Splits numbered sections; never guesses zone numbers | Built; loaded Barrie's bylaw (1,099 sections) |
-| S4 | Address to zone lookup | Correct zone from municipal open data | Not started. Addresses named in property-specific provisions can be searched |
-| S5 | Site-specific exceptions and overlays | Exception rules override the base zone | Text searchable, and the page says how many provisions change each zone. Not applied to the numbers |
-| S6 | Real surroundings in the 3D view | Lot sits on a real street among real buildings; accepts a GeoJSON map | Built for downtown Barrie |
+| S4 | Address to zone lookup | Correct zone from municipal open data | Built for all of Barrie: 51,270 addresses. Covers failures too: the zone shows without the map or the 3D view, and the page says what is missing |
+| S5 | Site-specific exceptions and overlays | Exception rules override the base zone | The page names the special provisions and holds on the property and links to their text. Not applied to the numbers |
+| S6 | Real surroundings in the 3D view | Lot sits on a real street among real buildings; accepts a GeoJSON map | Built for all of Barrie, loaded one area at a time |
 | S7 | Rules about space on the lot | Strips, step-backs, back yards, private roads, shop space and ground-level amenity area come off the count | Built for every Barrie zone entered |
 | **Could have** | | | |
 | C1 | Provincial overrides (Ontario additional residential unit rules) | Applied on top of the bylaw, with citations | Not started |
