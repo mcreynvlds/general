@@ -1,0 +1,220 @@
+[
+  {
+    "code": "R1",
+    "name": "Residential Low",
+    "permitted_uses": [
+      "Detached dwelling",
+      "Additional dwelling units",
+      "Home occupation"
+    ],
+    "standards": {
+      "max_units_per_lot": {
+        "value": 3,
+        "section": "4.2"
+      },
+      "min_lot_area_m2": {
+        "value": 360,
+        "section": "4.2"
+      },
+      "min_frontage_m": {
+        "value": 12,
+        "section": "4.2"
+      },
+      "front_setback_m": {
+        "value": 6,
+        "section": "4.2"
+      },
+      "rear_setback_m": {
+        "value": 7,
+        "section": "4.2"
+      },
+      "side_setback_m": {
+        "value": 1.2,
+        "section": "4.2"
+      },
+      "max_height_m": {
+        "value": 10,
+        "section": "4.2"
+      },
+      "max_lot_coverage": {
+        "value": 0.4,
+        "section": "4.2"
+      },
+      "min_landscaped": {
+        "value": 0.3,
+        "section": "4.2"
+      },
+      "parking_per_unit": {
+        "value": 1,
+        "section": "8.1"
+      }
+    }
+  },
+  {
+    "code": "R2",
+    "name": "Residential Medium",
+    "permitted_uses": [
+      "Semi-detached dwelling",
+      "Townhouse",
+      "Multiple dwelling",
+      "Home occupation"
+    ],
+    "standards": {
+      "max_density_uph": {
+        "value": 60,
+        "section": "5.2"
+      },
+      "min_lot_area_m2": {
+        "value": 600,
+        "section": "5.2"
+      },
+      "min_frontage_m": {
+        "value": 18,
+        "section": "5.2"
+      },
+      "front_setback_m": {
+        "value": 4.5,
+        "section": "5.2"
+      },
+      "rear_setback_m": {
+        "value": 7,
+        "section": "5.2"
+      },
+      "side_setback_m": {
+        "value": 1.8,
+        "section": "5.2"
+      },
+      "max_height_m": {
+        "value": 12,
+        "section": "5.2"
+      },
+      "max_lot_coverage": {
+        "value": 0.45,
+        "section": "5.2"
+      },
+      "min_landscaped": {
+        "value": 0.3,
+        "section": "5.2"
+      },
+      "parking_per_unit": {
+        "value": 1.25,
+        "section": "8.1"
+      }
+    }
+  },
+  {
+    "code": "R3",
+    "name": "Residential High",
+    "permitted_uses": [
+      "Apartment building",
+      "Townhouse",
+      "Retirement residence"
+    ],
+    "standards": {
+      "max_density_uph": {
+        "value": 150,
+        "section": "6.2"
+      },
+      "min_lot_area_m2": {
+        "value": 1000,
+        "section": "6.2"
+      },
+      "min_frontage_m": {
+        "value": 24,
+        "section": "6.2"
+      },
+      "front_setback_m": {
+        "value": 5,
+        "section": "6.2"
+      },
+      "rear_setback_m": {
+        "value": 7.5,
+        "section": "6.2"
+      },
+      "side_setback_m": {
+        "value": 3,
+        "section": "6.2"
+      },
+      "max_height_m": {
+        "value": 20,
+        "section": "6.2"
+      },
+      "max_storeys": {
+        "value": 6,
+        "section": "6.2"
+      },
+      "max_lot_coverage": {
+        "value": 0.4,
+        "section": "6.2"
+      },
+      "max_fsi": {
+        "value": 1.8,
+        "section": "6.2"
+      },
+      "min_landscaped": {
+        "value": 0.3,
+        "section": "6.2"
+      },
+      "parking_per_unit": {
+        "value": 1,
+        "section": "8.1"
+      }
+    }
+  },
+  {
+    "code": "MU1",
+    "name": "Mixed Use Main Street",
+    "permitted_uses": [
+      "Apartment building",
+      "Retail store",
+      "Restaurant",
+      "Office",
+      "Personal service shop"
+    ],
+    "standards": {
+      "max_fsi": {
+        "value": 2.5,
+        "section": "7.2"
+      },
+      "min_frontage_m": {
+        "value": 15,
+        "section": "7.2"
+      },
+      "front_setback_m": {
+        "value": 0,
+        "section": "7.2"
+      },
+      "rear_setback_m": {
+        "value": 7.5,
+        "section": "7.2"
+      },
+      "side_setback_m": {
+        "value": 0,
+        "section": "7.2"
+      },
+      "max_height_m": {
+        "value": 25,
+        "section": "7.2"
+      },
+      "max_storeys": {
+        "value": 8,
+        "section": "7.2"
+      },
+      "max_lot_coverage": {
+        "value": 0.7,
+        "section": "7.2"
+      },
+      "min_landscaped": {
+        "value": 0.1,
+        "section": "7.2"
+      },
+      "parking_per_unit": {
+        "value": 0.75,
+        "section": "8.1"
+      }
+    },
+    "notes": [
+      "Dwelling units are not permitted on the ground floor facing the street (s. 7.1), so the real residential count will be lower than shown."
+    ]
+  }
+]

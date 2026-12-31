@@ -25,6 +25,14 @@
   to = "/"
   status = 301
 
+# The zoning assistant is a separate app kept in this repo. Netlify publishes the
+# repo root, so without this its source files would be served on the DDN site.
+[[redirects]]
+  from = "/zoning-assistant/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
 [[headers]]
   for = "/*"
   [headers.values]

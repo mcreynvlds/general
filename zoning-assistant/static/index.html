@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zoning feasibility assistant</title>
+<style>
+:root{--bg:#f5f6f3;--card:#fff;--ink:#1d2520;--mute:#5a655e;--line:#d6dbd5;--accent:#1f6b4a;--accent-ink:#fff;--soft:#e4efe8;--bad:#a4302a;--badbg:#fbeae8;--warn:#7a5200;--warnbg:#fdf2d8;--bar:#a9b5ad}
+@media(prefers-color-scheme:dark){:root{--bg:#141815;--card:#1d231f;--ink:#e8ede9;--mute:#a3afa7;--line:#374039;--accent:#6fc79d;--accent-ink:#0d1a13;--soft:#24372d;--bad:#ff9c93;--badbg:#3d211f;--warn:#f0c667;--warnbg:#382d14;--bar:#59665e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main,header>div{max-width:1040px;margin:auto;padding:0 20px}
+header{padding:24px 0 0}
+.top{display:flex;gap:16px;justify-content:space-between;align-items:end;flex-wrap:wrap}
+h1{font-size:1.5rem;margin:0;letter-spacing:-.01em}h2{font-size:1.1rem;margin:0 0 12px}h3{font-size:.95rem;margin:20px 0 8px}
+p{margin:0 0 12px}.mute{color:var(--mute);font-size:.9rem}
+.banner{margin:16px 0 0;padding:10px 14px;border-radius:8px;background:var(--warnbg);color:var(--warn);font-size:.9rem}
+.tabs{display:flex;gap:4px;margin:20px 0 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{background:none;color:var(--mute);border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
+main{padding-top:20px;padding-bottom:60px}
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+label{display:block;font-size:.9rem;margin:0 0 12px}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit}
+input[type=checkbox]{display:inline;width:auto;margin:0 8px 0 0}
+textarea{resize:vertical}
+button{font:inherit;cursor:pointer;border:0;border-radius:7px;padding:10px 16px;background:var(--accent);color:var(--accent-ink);font-weight:600}
+.tabs button{font-weight:400}button:disabled{opacity:.55;cursor:wait}
+button.chip{background:var(--soft);color:var(--ink);font-weight:400;font-size:.9rem;padding:6px 12px;text-align:left}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.big{font-size:2.6rem;font-weight:700;line-height:1.1;letter-spacing:-.02em}
+.limit{margin:0 0 14px}.limit .row{display:flex;justify-content:space-between;gap:12px}
+.track{height:8px;border-radius:4px;background:var(--line);margin:4px 0;overflow:hidden}.track i{display:block;height:100%;background:var(--bar)}
+.binds .track i{background:var(--accent)}.binds .row{font-weight:600}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:500}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.pass{color:var(--accent)}.fail{color:var(--bad);font-weight:600}
+.msg{margin-bottom:16px}.msg.user{background:var(--soft);border-radius:10px;padding:10px 14px;width:fit-content;max-width:85%;margin-left:auto}
+.msg .text{white-space:pre-wrap}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:.92rem}summary{cursor:pointer}
+details p{margin:8px 0 0;white-space:pre-wrap}
+.alert{background:var(--badbg);color:var(--bad);border-radius:8px;padding:10px 14px;margin:0 0 12px;font-size:.92rem}
+ul{padding-left:20px;margin:0}
+.stats{display:flex;gap:32px;flex-wrap:wrap;margin-bottom:8px}.stats .big{font-size:2rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div>
+  <div class="top">
+    <h1>Zoning feasibility assistant</h1>
+    <label style="margin:0">Municipality<select id="muni"></select></label>
+  </div>
+  <div class="banner" id="status" role="note"></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="ask" aria-selected="true">Ask the bylaw</button>
+    <button role="tab" data-tab="fit" aria-selected="false">What fits on a lot</button>
+    <button role="tab" data-tab="check" aria-selected="false">Check a building</button>
+    <button role="tab" data-tab="many" aria-selected="false">Many lots and what-ifs</button>
+  </div>
+</div></header>
+<main>
+<section id="ask" class="card">
+  <div class="chips" id="examples"></div>
+  <div id="chat" aria-live="polite"></div>
+  <form id="askform"><label>Your question<textarea name="q" rows="2" required minlength="3" maxlength="2000"></textarea></label><button>Ask</button></form>
+</section>
+
+<section id="fit" class="grid" hidden>
+  <form class="card" id="fitform">
+    <label>Zone<select name="zone" class="zones"></select></label>
+    <label>Lot area (m²)<input name="lot_area_m2" type="number" min="1" step="any" value="1200" required></label>
+    <label>Lot frontage (m)<input name="frontage_m" type="number" min="0.1" step="any" value="30"></label>
+    <h3>Design assumptions</h3>
+    <label>Average unit size (m²)<input name="avg_unit_m2" type="number" min="1" step="any" value="75" required></label>
+    <label><input name="surface_parking" type="checkbox" checked>Parking is at ground level</label>
+    <button>Calculate</button>
+  </form>
+  <div class="card" id="fitout" aria-live="polite"></div>
+</section>
+
+<section id="check" class="grid" hidden>
+  <form class="card" id="checkform">
+    <label>Zone<select name="zone" class="zones"></select></label>
+    <label>Lot area (m²)<input name="lot_area_m2" type="number" min="1" step="any" value="1200" required></label>
+    <label>Lot frontage (m)<input name="frontage_m" type="number" min="0.1" step="any" value="30"></label>
+    <h3>Proposed building</h3>
+    <label>Units<input name="units" type="number" min="0" step="1" value="8"></label>
+    <label>Height (m)<input name="height_m" type="number" min="0" step="any" value="11"></label>
+    <label>Storeys<input name="storeys" type="number" min="0" step="1" value="3"></label>
+    <label>Building footprint (m²)<input name="footprint_m2" type="number" min="0" step="any" value="300"></label>
+    <label>Gross floor area (m²)<input name="gfa_m2" type="number" min="0" step="any" value="900"></label>
+    <label>Parking spaces<input name="parking_spaces" type="number" min="0" step="1" value="10"></label>
+    <label>Landscaped area (m²)<input name="landscaped_m2" type="number" min="0" step="any"></label>
+    <button>Check</button>
+  </form>
+  <div class="card" id="checkout" aria-live="polite"><p class="mute">Enter a building to see which rules it meets and by how much it misses the others.</p></div>
+</section>
+
+<section id="many" hidden><div class="grid">
+  <form class="card" id="manyform">
+    <label>Lots (CSV)<textarea name="csv" rows="9" required spellcheck="false" style="font:13px/1.5 ui-monospace,monospace"></textarea></label>
+    <p class="mute">Columns: id, zone, lot_area_m2. Optional: frontage_m, depth_m, existing_units.</p>
+    <h3>What if one rule changed?</h3>
+    <label>Zone<select name="pzone" class="zones"></select></label>
+    <label>Rule<select name="standard"><option value="">No change</option></select></label>
+    <label>New value<input name="value" type="number" min="0" step="any"></label>
+    <button>Calculate</button>
+  </form>
+  <div class="card" id="manyout" aria-live="polite"><p class="mute">See total zoned capacity, which rules hold it back, and how many units a rule change would really add.</p></div>
+</div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s), nf=new Intl.NumberFormat("en-CA",{maximumFractionDigits:1});
+// All content goes in as text nodes, never as HTML.
+const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props))k==="class"?e.className=v:k==="style"?e.style.cssText=v:e.setAttribute(k,v);e.append(...kids.flat().filter(k=>k!=null&&k!==false).map(k=>k instanceof Node?k:String(k)));return e};
+const plural=(n,w)=>`${nf.format(n)} ${w}${n===1?"":"s"}`;
+const cite=s=>s?.length?`s. ${s.join(", ")}`:"";
+const alertBox=t=>h("p",{class:"alert",role:"alert"},t);
+const table=(heads,rows)=>h("div",{class:"scroll"},h("table",{},h("thead",{},h("tr",{},heads.map(([t,n])=>h("th",{class:n?"n":"",scope:"col"},t)))),h("tbody",{},rows)));
+let all=[],cur=null,history=[];
+
+async function api(path,body){
+  const r=await fetch(`/api/${path}`,body?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}:{});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(Array.isArray(j.detail)?j.detail.map(d=>`${d.loc.at(-1)}: ${d.msg}`).join("; "):j.detail||`Request failed (${r.status})`);
+  return j;
+}
+const num=(f,k)=>f.get(k)===""||f.get(k)==null?null:+f.get(k);
+const site=f=>({lot_area_m2:num(f,"lot_area_m2"),frontage_m:num(f,"frontage_m")});
+function submit(form,out,fn){
+  $(form).addEventListener("submit",async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
+    try{$(out).replaceChildren(...(await fn(new FormData(e.target))).filter(Boolean))}catch(x){$(out).replaceChildren(alertBox(x.message))}finally{b.disabled=false}});
+}
+
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("[data-tab]").forEach(o=>{o.setAttribute("aria-selected",o===b);$("#"+o.dataset.tab).hidden=o!==b});
+});
+
+function sources(list){return list.map(s=>h("details",{},h("summary",{},`s. ${s.section}  ${s.title}${s.page?` (PDF page ${s.page})`:""}`),h("p",{},s.text)))}
+async function ask(q){
+  const chat=$("#chat"),btn=$("#askform button");
+  chat.append(h("div",{class:"msg user"},q));
+  const box=h("div",{class:"msg"},h("p",{class:"mute"},"Checking the bylaw…"));chat.append(box);btn.disabled=true;
+  try{
+    const r=await api(`${cur.slug}/ask`,{question:q,history:history.slice(-10)});
+    if(r.mode==="ai"){
+      box.replaceChildren(...[h("div",{class:"text"},r.answer),
+        r.unverified_citations.length&&alertBox(`This answer cites section ${r.unverified_citations.join(", ")}, which was not looked up in the bylaw. Do not rely on that part.`),
+        r.sources.length&&h("h3",{},"Bylaw text cited"),...sources(r.sources)].filter(Boolean));
+      history.push({role:"user",content:q},{role:"assistant",content:r.answer.slice(0,8000)});
+    }else box.replaceChildren(h("p",{class:"mute"},`${r.notice} Showing the closest bylaw sections instead.`),...(r.sources.length?sources(r.sources):[h("p",{},"No section matches those words. Try different ones.")]));
+  }catch(x){box.replaceChildren(alertBox(x.message))}finally{btn.disabled=false}
+}
+$("#askform").addEventListener("submit",e=>{e.preventDefault();const q=e.target.q.value.trim();if(q.length>2){e.target.reset();ask(q)}});
+
+submit("#fitform","#fitout",async f=>{
+  const s=site(f),a={avg_unit_m2:num(f,"avg_unit_m2"),surface_parking:f.has("surface_parking")};
+  const [r,cmp]=await Promise.all([api(`${cur.slug}/feasibility`,{zone:f.get("zone"),site:s,assumptions:a}),api(`${cur.slug}/compare`,{site:s,assumptions:a})]);
+  const top=Math.max(1,...r.limits.map(l=>l.max_units));
+  const fails=r.lot_conformity.filter(c=>c.status==="fail");
+  return [
+    r.max_units==null?h("p",{},"The dataset has no rule that limits units in this zone, so no count can be given."):h("div",{},h("div",{class:"big"},`Up to ${plural(r.max_units,"unit")}`),h("p",{class:"mute"},`Limited by ${r.binding.join(" and ").toLowerCase()}. ${nf.format(r.net_density_uph)} units/ha${r.parking_required!=null?`, ${plural(r.parking_required,"parking space")}`:""}.`)),
+    ...fails.map(c=>alertBox(`${c.rule} is ${nf.format(c.actual)}, below the minimum of ${nf.format(c.required)} (${cite(c.sections)}). The count above applies only if that shortfall is approved.`)),
+    ...r.notes.map(alertBox),
+    h("h3",{},"What each rule would allow"),
+    ...r.limits.map(l=>h("div",{class:"limit"+(r.binding.includes(l.rule)?" binds":"")},h("div",{class:"row"},h("span",{},l.rule),h("span",{},plural(l.max_units,"unit"))),h("div",{class:"track"},h("i",{style:`width:${l.max_units/top*100}%`})),h("div",{class:"mute"},`${l.working}. ${cite(l.sections)}${l.kind!=="bylaw"?". Uses design assumptions":""}`))),
+    h("h3",{},"Same lot in other zones"),
+    table([["Zone"],["Units",1],["Limited by"],["Lot meets minimums"]],cmp.map(c=>h("tr",{},h("td",{},`${c.zone} ${c.zone_name}`),h("td",{class:"n"},c.max_units??"Unknown"),h("td",{},c.binding.join(", ")),h("td",{class:c.lot_conforms===false?"fail":""},c.lot_conforms==null?"Not set":c.lot_conforms?"Yes":"No")))),
+    r.not_evaluated.length&&h("h3",{},"Not evaluated"),r.not_evaluated.length&&h("ul",{class:"mute"},r.not_evaluated.map(x=>h("li",{},x)))];
+});
+
+submit("#checkform","#checkout",async f=>{
+  const p={};for(const k of["units","height_m","storeys","footprint_m2","gfa_m2","parking_spaces","landscaped_m2"])p[k]=num(f,k);
+  const r=await api(`${cur.slug}/check`,{zone:f.get("zone"),site:site(f),proposal:p});
+  return [h("div",{class:"big",style:"font-size:1.6rem;margin-bottom:12px"},r.result[0].toUpperCase()+r.result.slice(1)),
+    table([["Rule"],["Required"],["Proposed",1],["Result"],["Section"]],r.checks.map(c=>h("tr",{},h("td",{},c.rule),h("td",{},c.requirement),h("td",{class:"n"},c.proposed==null?"":nf.format(c.proposed)),h("td",{class:c.status},c.status==="fail"?`Misses by ${nf.format(c.shortfall)}`:c.status==="pass"?"Meets":"Not provided"),h("td",{},cite(c.sections))))),
+    h("h3",{},"Not evaluated"),h("ul",{class:"mute"},r.not_evaluated.map(x=>h("li",{},x)))];
+});
+
+submit("#manyform","#manyout",async f=>{
+  const std=f.get("standard"),v=num(f,"value");
+  if(std&&v==null)throw Error("Enter the new value for the rule, or choose No change.");
+  const r=await api(`${cur.slug}/portfolio`,{csv:f.get("csv"),policy:std?{zone:f.get("pzone"),standard:std,value:v}:null}),p=r.policy;
+  const stat=(n,t)=>h("div",{},h("div",{class:"big"},n),h("div",{class:"mute"},t));
+  return [h("div",{class:"stats"},stat(nf.format(r.total_max_units),`units allowed on ${plural(r.rows.length,"lot")}`),p?stat((p.change>0?"+":"")+nf.format(p.change),"units from the rule change"):stat(nf.format(r.total_additional),"more than exist today")),
+    p&&h("p",{},`${plural(p.lots_affected,"lot")} would change.`+(p.lots_unmoved_in_zone?` On ${plural(p.lots_unmoved_in_zone,"other lot")} in the zone, a different rule or rounding keeps the count the same.`:"")),
+    r.lots_not_conforming>0&&alertBox(`${plural(r.lots_not_conforming,"lot")} below the minimum area or frontage. Their counts are included but would need relief.`),
+    !p&&r.lots_without_existing_units>0&&h("p",{class:"mute"},`${plural(r.lots_without_existing_units,"lot")} had no existing_units, so they are left out of the "more than exist today" figure.`),
+    ...r.errors.map(e=>alertBox(`Line ${e.line}${e.id?` (${e.id})`:""} skipped: ${e.error}`)),
+    h("h3",{},"What holds capacity back"),h("ul",{},Object.entries(r.binding_counts).map(([k,n])=>h("li",{},`${k}: ${plural(n,"lot")}`))),
+    h("h3",{},"Lots"),table([["Lot"],["Zone"],["Units",1],...(p?[["After",1]]:[["Existing",1]]),["Limited by"]],r.rows.map(x=>h("tr",{},h("td",{},x.id),h("td",{},x.zone),h("td",{class:"n"},x.max_units??"Unknown"),h("td",{class:"n"},(p?x.max_units_after:x.existing_units)??""),h("td",{},(p?x.binding_after:x.binding).join(", ")))))];
+});
+
+function rules(){
+  const z=cur.zones.find(z=>z.code===$("[name=pzone]").value),sel=$("[name=standard]");
+  sel.replaceChildren(h("option",{value:""},"No change"),...Object.entries(z?.standards||{}).map(([k,r])=>h("option",{value:k},`${cur.standards[k]}: now ${r.value}`)));
+}
+$("[name=pzone]").onchange=rules;
+function pick(slug){
+  cur=all.find(b=>b.slug===slug);history=[];$("#chat").replaceChildren();
+  $("#status").textContent={fictional:"Demonstration data. This bylaw is invented and does not describe any real place.",unverified:`${cur.name}, consolidation ${cur.consolidated}. These numbers have not been checked by a planner. Confirm them with the municipality.`,verified:`${cur.name}, consolidation ${cur.consolidated}. Preliminary screen only. Confirm with the municipality before relying on it.`}[cur.status];
+  document.querySelectorAll(".zones").forEach(s=>s.replaceChildren(...cur.zones.map(z=>h("option",{value:z.code},`${z.code} ${z.name}`))));
+  const z=cur.zones.find(z=>z.standards.max_density_uph)||cur.zones[0];
+  if(z)document.querySelectorAll(".zones").forEach(s=>s.value=z.code);
+  rules();
+  $("#examples").replaceChildren(...["How many units can I build on a 1,200 m² lot"+(z?` in ${z.code}`:"")+" with 30 m of frontage?","Can I add a basement suite to my house?","How much parking does an apartment building need?"].map(q=>{const b=h("button",{class:"chip",type:"button"},q);b.onclick=()=>ask(q);return b}));
+  const c=cur.zones.map(z=>z.code);
+  $("[name=csv]").value="id,zone,lot_area_m2,frontage_m,existing_units\n"+[[450,15,1],[900,25,1],[1200,30,2],[2400,48,0],[3100,55,4],[800,20,1]].map((r,i)=>[`Lot ${i+1}`,i<1?c[0]:i===5?c.at(-1):z?.code,...r].join(",")).join("\n");
+  if(z)$("#fitform").requestSubmit();
+}
+api("bylaws").then(b=>{all=b;$("#muni").replaceChildren(...b.map(x=>h("option",{value:x.slug},x.name)));$("#muni").onchange=e=>pick(e.target.value);pick(b[0].slug)}).catch(x=>$("#status").textContent=x.message);
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+[
+  {
+    "section": "2.1",
+    "title": "Definition: Dwelling Unit",
+    "text": "One or more habitable rooms used by one household, with its own kitchen, bathroom and entrance.",
+    "page": null
+  },
+  {
+    "section": "2.2",
+    "title": "Definition: Gross Floor Area",
+    "text": "The total floor area of all storeys above grade, measured from the outside of exterior walls. Basements and parking structures are not included.",
+    "page": null
+  },
+  {
+    "section": "2.3",
+    "title": "Definition: Lot Coverage",
+    "text": "The part of the lot area covered by all buildings, measured at grade. Uncovered decks and surface parking are not included.",
+    "page": null
+  },
+  {
+    "section": "2.4",
+    "title": "Definition: Height",
+    "text": "The vertical distance from average grade to the highest point of a flat roof, or to the midpoint of a sloped roof.",
+    "page": null
+  },
+  {
+    "section": "2.5",
+    "title": "Definition: Floor Space Index",
+    "text": "Gross floor area divided by lot area.",
+    "page": null
+  },
+  {
+    "section": "2.6",
+    "title": "Definition: Landscaped Open Space",
+    "text": "Open, unobstructed ground suitable for growing grass, trees or other plants. Driveways and parking areas are not included.",
+    "page": null
+  },
+  {
+    "section": "3.1",
+    "title": "Zoning Map",
+    "text": "The zone of each lot is shown on Schedule A. If a lot is in two zones, each part must meet the rules of its own zone.",
+    "page": null
+  },
+  {
+    "section": "3.2",
+    "title": "Non-Conforming Lots",
+    "text": "A lot that existed before this bylaw and has less than the required area or frontage may still be used for one detached dwelling, if all other rules are met.",
+    "page": null
+  },
+  {
+    "section": "3.3",
+    "title": "Additional Dwelling Units",
+    "text": "In the R1 zone, up to two additional dwelling units are permitted on a lot with a detached dwelling. One of them may be in a detached accessory building. The total must not exceed three dwelling units per lot.",
+    "page": null
+  },
+  {
+    "section": "3.4",
+    "title": "Rooftop Projections",
+    "text": "Elevator enclosures, mechanical equipment and solar panels may exceed the maximum height by up to 3.0 m if they cover less than 30% of the roof.",
+    "page": null
+  },
+  {
+    "section": "3.5",
+    "title": "Corner Lots",
+    "text": "On a corner lot, the yard along the side street must be at least 4.5 m deep.",
+    "page": null
+  },
+  {
+    "section": "4.1",
+    "title": "R1 Residential Low Zone: Permitted Uses",
+    "text": "The following uses are permitted: Detached dwelling; Additional dwelling units; Home occupation.",
+    "page": null
+  },
+  {
+    "section": "4.2",
+    "title": "R1 Residential Low Zone: Standards",
+    "text": "In the R1 zone: maximum dwelling units per lot 3; minimum lot area 360 m²; minimum lot frontage 12 m; minimum front yard 6 m; minimum rear yard 7 m; minimum interior side yard 1.2 m; maximum height 10 m; maximum lot coverage 40%; minimum landscaped open space 30%.",
+    "page": null
+  },
+  {
+    "section": "5.1",
+    "title": "R2 Residential Medium Zone: Permitted Uses",
+    "text": "The following uses are permitted: Semi-detached dwelling; Townhouse; Multiple dwelling; Home occupation.",
+    "page": null
+  },
+  {
+    "section": "5.2",
+    "title": "R2 Residential Medium Zone: Standards",
+    "text": "In the R2 zone: maximum density 60 units per hectare; minimum lot area 600 m²; minimum lot frontage 18 m; minimum front yard 4.5 m; minimum rear yard 7 m; minimum interior side yard 1.8 m; maximum height 12 m; maximum lot coverage 45%; minimum landscaped open space 30%.",
+    "page": null
+  },
+  {
+    "section": "6.1",
+    "title": "R3 Residential High Zone: Permitted Uses",
+    "text": "The following uses are permitted: Apartment building; Townhouse; Retirement residence.",
+    "page": null
+  },
+  {
+    "section": "6.2",
+    "title": "R3 Residential High Zone: Standards",
+    "text": "In the R3 zone: maximum density 150 units per hectare; minimum lot area 1000 m²; minimum lot frontage 24 m; minimum front yard 5 m; minimum rear yard 7.5 m; minimum interior side yard 3 m; maximum height 20 m; maximum 6 storeys; maximum lot coverage 40%; maximum floor space index 1.8; minimum landscaped open space 30%.",
+    "page": null
+  },
+  {
+    "section": "7.1",
+    "title": "MU1 Mixed Use Main Street Zone: Permitted Uses",
+    "text": "The following uses are permitted: Apartment building; Retail store; Restaurant; Office; Personal service shop. In a mixed use building, dwelling units are not permitted on the ground floor facing the street.",
+    "page": null
+  },
+  {
+    "section": "7.2",
+    "title": "MU1 Mixed Use Main Street Zone: Standards",
+    "text": "In the MU1 zone: maximum floor space index 2.5; minimum lot frontage 15 m; minimum front yard 0 m; minimum rear yard 7.5 m; minimum interior side yard 0 m; maximum height 25 m; maximum 8 storeys; maximum lot coverage 70%; minimum landscaped open space 10%.",
+    "page": null
+  },
+  {
+    "section": "8.1",
+    "title": "Parking: Residential Rates",
+    "text": "Minimum parking spaces per dwelling unit: R1 zone 1.0; R2 zone 1.25, including visitor parking; R3 zone 1.0, including visitor parking; MU1 zone 0.75. Fractions are rounded up to the next whole space.",
+    "page": null
+  },
+  {
+    "section": "8.2",
+    "title": "Parking: Space Size",
+    "text": "A parking space must be at least 2.7 m wide and 5.5 m long. A two-way aisle must be at least 6.0 m wide.",
+    "page": null
+  },
+  {
+    "section": "8.3",
+    "title": "Parking: Bicycles",
+    "text": "Buildings with more than ten dwelling units must have 0.5 secure indoor bicycle spaces per dwelling unit.",
+    "page": null
+  },
+  {
+    "section": "9.1",
+    "title": "Relief from This Bylaw",
+    "text": "A proposal that does not meet a standard of this bylaw needs a minor variance or a zoning amendment before a building permit can be issued.",
+    "page": null
+  }
+]

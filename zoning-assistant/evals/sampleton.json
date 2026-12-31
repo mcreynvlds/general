@@ -1,0 +1,22 @@
+[
+ {"q": "How tall can a building be in the R2 zone?", "section": "5.2", "expect": ["12"]},
+ {"q": "Can I put a basement suite in my detached house?", "section": "3.3", "expect": ["three|3|two|2"]},
+ {"q": "How many parking spots does a 10 unit R3 apartment building need?", "section": "8.1", "expect": ["10"]},
+ {"q": "How many units can I build on a 1,200 m² lot in R2 with 30 m of frontage?", "section": "5.2", "expect": ["7"]},
+ {"q": "I have half an acre zoned R2. What is the most units the density rule allows?", "section": "5.2", "expect": ["12"]},
+ {"q": "What is the floor space index limit on main street, MU1?", "section": "7.2", "expect": ["2.5"]},
+ {"q": "Do solar panels on the roof count toward the height limit?", "section": "3.4", "expect": ["3"]},
+ {"q": "How far does my house have to be from the side street on a corner lot?", "section": "3.5", "expect": ["4.5"]},
+ {"q": "Does a basement count as gross floor area?", "section": "2.2", "expect": ["not|no|excluded"]},
+ {"q": "Can I open a restaurant in the R1 zone?", "section": "4.1", "expect": ["not|no"]},
+ {"q": "Can apartments be on the ground floor in the mixed use zone?", "section": "7.1", "expect": ["not|no|street"]},
+ {"q": "How big does a parking stall have to be?", "section": "8.2", "expect": ["2.7", "5.5"]},
+ {"q": "Do I need bike storage for a 20 unit building?", "section": "8.3", "expect": ["10"]},
+ {"q": "My plan is one unit over the limit. What can I do?", "section": "9.1", "expect": ["variance"]},
+ {"q": "My R1 lot is only 300 square metres and was created decades ago. Can I still build a house?", "section": "3.2", "expect": ["yes|may|can"]},
+ {"q": "How do I find out what zone my property is in?", "section": "3.1", "expect": ["schedule a|map"]},
+ {"q": "How much of an R3 lot can the building cover?", "section": "6.2", "expect": ["40"]},
+ {"q": "Is a deck included in lot coverage?", "section": "2.3", "expect": ["not|no|uncovered"]},
+ {"q": "How close to the back property line can I build in R1?", "section": "4.2", "expect": ["7"]},
+ {"q": "What are the development charges per unit?", "section": null, "expect": ["not|no|doesn't"]}
+]

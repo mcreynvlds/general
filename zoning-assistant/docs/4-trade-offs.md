@@ -1,0 +1,22 @@
+# 4. Trade-offs
+
+| Decision | Chosen | Rejected | What we give up | Revisit when |
+| --- | --- | --- | --- | --- |
+| Who does the maths | Tested code; the AI calls it | Let the AI calculate | Only rules in the data model can be calculated | Many real rules do not fit the model |
+| Where zone numbers come from | A person transcribes, a planner checks | AI extracts tables from the PDF | Slow and costly per municipality | An extraction method matches a planner on every value in a full bylaw. AI drafts with human review are the likely middle ground |
+| When data is missing | Say "not evaluated" | Assume a typical value | Some answers feel incomplete | Never for bylaw limits |
+| Coverage | One place, done properly | Many places, thinly | A smaller market at first | The first municipality is verified and in use |
+| Finding bylaw text | Keyword search with synonyms | Vector embeddings | Misses some paraphrases (see baseline in [metrics](5-success-metrics.md)) | Real questions show search misses the AI cannot recover from by rephrasing |
+| AI hosting | Loop runs in our server, on the Messages API | Hosted agent service | We run the server | Work becomes long-running, such as reading whole application packages |
+| Model | Claude Opus 5.6 | Cheaper models | Higher cost per question; it also requires 30-day data retention | The eval shows a cheaper model is as accurate. Set `ZONING_MODEL` to test |
+| Citation check | Confirms the section was looked up | A second AI judging every claim | Does not prove the section supports the claim, so the text is shown beside the answer | Reviews find misread sections |
+| Lot shape | Rectangle from area and frontage | Real parcel geometry | Wrong on irregular and corner lots | Address lookup brings in parcel shapes |
+| Stack | Python, one HTML page, JSON files | React, database | No accounts or saved projects | Pilots need them |
+
+## The central tension: useful or safe
+
+A tool that refuses to commit is useless, and one that sounds certain is dangerous. We commit to a number, then show the rule, the working and the gaps beside it. The risk is that people read only the big number. Interview Part B tests exactly that.
+
+## A second tension: two customers
+
+Builders want the maximum. Municipalities want the correct reading. If those ever pull the product in different directions, accuracy wins, because builders lose too when a number does not survive review.
