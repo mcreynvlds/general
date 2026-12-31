@@ -47,7 +47,7 @@ forms    -> server.py             -> engine.py (plain arithmetic)      -> units 
                                      store.py (data/<municipality>/*.json)
 ```
 
-The page uses `static/engine.js`, a copy of the calculator that responds while you drag. `tests/test_parity.py` fails if it disagrees with `engine.py`, so change both together. `python -m app.export dist` writes the page as static files.
+The page uses `static/engine.js`, a copy of the calculator that responds while you drag. `tests/test_parity.py` fails if it disagrees with `engine.py`, so change both together. `static/app.js` runs the page and `static/model.js` draws the 3D model with a bundled copy of three.js; neither does any zoning maths. `python -m app.export dist` writes the page as static files.
 
 ## Add a municipality
 

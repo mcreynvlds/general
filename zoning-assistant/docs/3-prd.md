@@ -12,7 +12,7 @@
 
 - Zoning certificates, legal advice or permit decisions
 - Replacing planners
-- Building design, massing or financial pro formas
+- Building design or financial pro formas. The 3D model shows the limits at true scale, but the building in it is illustrative
 - Predicting whether a variance or rezoning would be approved
 
 ## Requirements

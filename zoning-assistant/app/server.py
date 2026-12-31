@@ -6,7 +6,7 @@ import io
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -105,9 +105,16 @@ def index():
     return FileResponse(ROOT / "static" / "index.html")
 
 
-@app.get("/engine.js")
-def engine_js():
-    return FileResponse(ROOT / "static" / "engine.js", media_type="text/javascript")
+SCRIPTS = ("engine.js", "model.js", "app.js", "vendor/three.min.js")
+
+
+@app.get("/{name}.js")
+@app.get("/vendor/{name}.js")
+def script(request: Request):
+    name = request.url.path.lstrip("/")
+    if name not in SCRIPTS:
+        raise HTTPException(404)
+    return FileResponse(ROOT / "static" / name, media_type="text/javascript")
 
 
 def page_data() -> list[dict]:

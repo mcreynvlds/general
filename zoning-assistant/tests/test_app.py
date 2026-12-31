@@ -59,7 +59,11 @@ def test_split_sections_skips_contents_and_merges_repeats():
 # --- api --------------------------------------------------------------------
 
 def test_page_and_bylaws():
-    assert "Zoning feasibility" in web.get("/").text
+    page = web.get("/").text
+    assert "Zoning feasibility" in page
+    for name in server.SCRIPTS:
+        assert f'src="{name}"' in page and web.get(f"/{name}").status_code == 200, name
+    assert web.get("/server.js").status_code == 404
     assert web.get("/api/bylaws").json()[0]["status"]
 
 

@@ -1,0 +1,314 @@
+// The 3D massing model. It draws only numbers handed to it by app.js.
+// Axes in metres: x runs along the street, y is up, z points south to the street.
+// The lot sits at x = -w/2..w/2, z = -d..0. Neighbouring buildings are generic.
+window.Model = (() => {
+  const T = window.THREE, V = (x, y, z) => new T.Vector3(x, y, z);
+  const LIGHT = {bg: "#e6e8ea", ground: "#eceeef", block: "#fbfbfa", roof: "#f3f3f1", road: "#d2d5d9", walk: "#f3f4f4", mark: "#f7f8f8", lawn: "#cdd8bf", pave: "#dcdcd8", line: "#8b9299", edge: "#9aa0a7",
+    clad: "#d8b48b", clad2: "#c9a27a", slab: "#f7f3ec", glass: "#55697d", slate: "#747b83", tree: "#aebd9c", tree2: "#c3cdb6", trunk: "#a39a8d", ink: "#15171a", accent: "#1f3fd4", bad: "#d13a22", car: "#ffffff", sun: 2.45, sky: 1.95, low: "#c9c4bb"};
+  const DARK = {bg: "#17191c", ground: "#212428", block: "#43484f", roof: "#4d525a", road: "#17191c", walk: "#2b2f34", mark: "#4a4f56", lawn: "#3a4735", pave: "#34373c", line: "#6d747c", edge: "#23262a",
+    clad: "#d2a675", clad2: "#b98d60", slab: "#e5ded2", glass: "#27323f", slate: "#5b636c", tree: "#56664c", tree2: "#495741", trunk: "#5c554c", ink: "#eceef0", accent: "#9db0ff", bad: "#ff7a63", car: "#7d848c", sun: 2.6, sky: 1.25, low: "#3a3a3d"};
+  let P = LIGHT, renderer, scene, cam, sun, hemi, host, layer, hooks, root, south, handle, raf = 0, last = 0, data = null;
+  let frozen = false, zoom = 1, frame = {r: 40, t: null}, view = "3d", light = {day: "sep", hour: 14.5}, show = {envelope: true, context: true};
+  const VIEWS = {"3d": {az: 34, el: 29, fov: 26}, plan: {az: 0, el: 89.9, fov: 6}, street: {az: 0, el: 5, fov: 22}};
+  const cur = {az: 48, el: 40, fov: 26, r: 60, x: 0, y: 4, z: -20}, goal = {...cur};
+  const still = matchMedia("(prefers-reduced-motion:reduce)");
+  const rng = s => () => {s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296};
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  // Collects flat-shaded faces and the edge lines architects draw over them.
+  class Mesher {
+    constructor() {this.p = []; this.n = []; this.c = []; this.l = []; this.cache = {}}
+    col(hex) {return this.cache[hex] ??= new T.Color(hex)}
+    face(pts, hex, shade) {
+      const [a, b, c] = pts, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = Math.hypot(...n) || 1, k = this.col(hex);
+      for (const i of pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) {const s = shade ? shade[i] : 1; this.p.push(...pts[i]); this.n.push(n[0] / m, n[1] / m, n[2] / m); this.c.push(k.r * s, k.g * s, k.b * s)}
+    }
+    line(...pts) {for (let i = 1; i < pts.length; i++) this.l.push(...pts[i - 1], ...pts[i])}
+    // Walls darken slightly towards the ground, which reads as soft contact shadow.
+    box(x0, y0, z0, x1, y1, z1, hex, {edges = true, ao = 1, top = hex} = {}) {
+      const s = [ao, ao, 1, 1];
+      this.face([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], top);
+      this.face([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], hex, s); this.face([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], hex, s);
+      this.face([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], hex, s); this.face([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], hex, s);
+      if (edges) {this.line([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], [x0, y1, z0]); for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) this.line([x, y0, z], [x, y1, z])}
+    }
+    flat(x0, z0, x1, z1, y, hex) {this.face([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], hex)}
+    gable(x0, z0, x1, z1, y, rise, alongX, roof, wall, o = .35) {
+      const r = y + rise, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, dy = alongX ? rise * o / ((z1 - z0) / 2) : rise * o / ((x1 - x0) / 2), e = y - dy, a = x0 - o, b = x1 + o, c = z0 - o, d = z1 + o;
+      if (alongX) {
+        this.face([[a, e, d], [b, e, d], [b, r, zm], [a, r, zm]], roof); this.face([[b, e, c], [a, e, c], [a, r, zm], [b, r, zm]], roof);
+        this.face([[x1, y, z1], [x1, y, z0], [x1, r, zm]], wall); this.face([[x0, y, z0], [x0, y, z1], [x0, r, zm]], wall);
+        this.line([a, e, d], [b, e, d], [b, r, zm], [a, r, zm], [a, e, d]); this.line([b, r, zm], [b, e, c], [a, e, c], [a, r, zm]);
+      } else {
+        this.face([[a, e, c], [a, e, d], [xm, r, d], [xm, r, c]], roof); this.face([[b, e, d], [b, e, c], [xm, r, c], [xm, r, d]], roof);
+        this.face([[x0, y, z1], [x1, y, z1], [xm, r, z1]], wall); this.face([[x1, y, z0], [x0, y, z0], [xm, r, z0]], wall);
+        this.line([a, e, c], [a, e, d], [xm, r, d], [xm, r, c], [a, e, c]); this.line([xm, r, d], [b, e, d], [b, e, c], [xm, r, c]);
+      }
+    }
+    into(group, {cast = true, receive = true, edge = P.edge, opacity = .75, mat} = {}) {
+      if (this.p.length) {
+        const g = new T.BufferGeometry();
+        for (const [k, a] of [["position", this.p], ["normal", this.n], ["color", this.c]]) g.setAttribute(k, new T.Float32BufferAttribute(a, 3));
+        const m = new T.Mesh(g, mat || new T.MeshLambertMaterial({vertexColors: true, side: T.DoubleSide, shadowSide: T.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1}));
+        m.castShadow = cast; m.receiveShadow = receive; group.add(m);
+      }
+      if (this.l.length) group.add(lines(this.l, edge, {opacity}));
+      return this;
+    }
+  }
+  function lines(a, color, {opacity = 1, over = false, dash = 0} = {}) {
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(a, 3));
+    const o = {color, transparent: true, opacity, depthTest: !over, fog: !over}, l = new T.LineSegments(g, dash ? new T.LineDashedMaterial({...o, dashSize: dash, gapSize: dash * .7}) : new T.LineBasicMaterial(o));
+    if (dash) l.computeLineDistances(); if (over) l.renderOrder = 5; return l;
+  }
+  const loop = (x0, z0, x1, z1, y) => [x0, y, z0, x1, y, z0, x1, y, z0, x1, y, z1, x1, y, z1, x0, y, z1, x0, y, z1, x0, y, z0];
+
+  function planted(group, trees) {
+    if (!trees.length) return;
+    const crown = new T.InstancedMesh(new T.IcosahedronGeometry(1, 3), new T.MeshLambertMaterial(), trees.length), trunk = new T.InstancedMesh(new T.CylinderGeometry(.1, .15, 1, 6), new T.MeshLambertMaterial({color: P.trunk}), trees.length), m = new T.Matrix4(), q = new T.Quaternion();
+    trees.forEach(([x, z, r], i) => {const h = r * 2.35; crown.setMatrixAt(i, m.compose(V(x, h, z), q, V(r, r * 1.16, r))); crown.setColorAt(i, new T.Color(i % 3 ? P.tree : P.tree2)); trunk.setMatrixAt(i, m.compose(V(x, h * .32, z), q, V(1, h * .64, 1)))});
+    for (const o of [crown, trunk]) {o.castShadow = o.receiveShadow = true; group.add(o)}
+  }
+  function people(group, at) {
+    const b = new T.InstancedMesh(new T.CapsuleGeometry(.17, 1.1, 3, 8), new T.MeshLambertMaterial({color: P.ink}), at.length), h = new T.InstancedMesh(new T.SphereGeometry(.13, 8, 6), new T.MeshLambertMaterial({color: P.ink}), at.length), m = new T.Matrix4();
+    at.forEach(([x, z], i) => {b.setMatrixAt(i, m.makeTranslation(x, .78, z)); h.setMatrixAt(i, m.makeTranslation(x, 1.62, z))});
+    b.castShadow = true; group.add(b, h);
+  }
+  function car(M, x, z, along, hex = P.car) {
+    const [a, b] = along ? [2.15, .88] : [.88, 2.15], [c, d] = along ? [1.15, .78] : [.78, 1.15];
+    M.box(x - a, .3, z - b, x + a, .92, z + b, hex); M.box(x - c, .92, z - d, x + c, 1.45, z + d, P.glass, {top: hex});
+  }
+
+  // A row of generic neighbours along a street frontage at z, built away from the street.
+  function row(M, trees, {z, dir, x, to, sign = 1, seed, skip = [], big = .2, depth = 34}) {
+    const r = rng(seed);
+    for (let at = x, n = 0; n < 40 && sign * (to - at) > 8; n++) {
+      const flat = r() < big, lw = flat ? 19 + r() * 7 : 12 + r() * 5.5, a = Math.min(at, at + sign * lw), b = a + lw, hit = skip.find(s => b > s[0] && a < s[1]);
+      const r1 = r(), r2 = r(), r3 = r();
+      if (hit) {at = sign > 0 ? hit[1] : hit[0]; continue}
+      M.line([a, .1, z], [a, .1, z + dir * depth]);
+      const bd = flat ? 14 : 9 + r1 * 3.5, f = z + dir * (flat ? 4 : 5.5 + r2 * 2), g = f + dir * bd, z0 = Math.min(f, g), z1 = Math.max(f, g), x0 = a + 1.4, x1 = b - (flat ? 1.4 : 1.4 + r3 * 1.6);
+      if (flat) {const h = r1 < .5 ? 9.4 : 12.6; M.box(x0, 0, z0, x1, h, z1, P.block, {ao: .84, top: P.roof}); for (let y = 3.2; y < h - 1; y += 3.1) M.line([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [x0, y, z0]); M.box(x0 + 5, h, z0 + 4, x0 + 9, h + 1.7, z1 - 5, P.block)}
+      else {const h = r2 < .3 ? 3.4 : 5.7; M.box(x0, 0, z0, x1, h, z1, P.block, {ao: .84}); M.gable(x0, z0, x1, z1, h, 2 + r1 * 1.1, r3 < .55, P.roof, P.block); if (r3 > .6) M.box(x0 + 1.2, h, z0 + 2, x0 + 2, h + 3.6, z0 + 2.8, P.block)}
+      if (r2 > .35) trees.push([(a + b) / 2 + (r1 - .5) * 6, z + dir * (depth - 7 - r3 * 6), 1.9 + r1 * 1.3]);
+      if (r3 > .5) trees.push([a + 2.4, z + dir * 2.6, 1.3 + r2 * .7]);
+      at += sign * lw;
+    }
+  }
+  // Streets, blocks and neighbours around a central block of the given half-width and depth.
+  function district(g, s, half, D, D2 = 34, main = true) {
+    const M = new Mesher(), S = new Mesher(), G = new Mesher(), t = [], ts = [], xr = [half + 58, half + 69], xl = [-half - 74, -half - 63], skip = [xr, xl], E = 320, zb = -(D + 34), zs = 13 + D2 + 34;
+    const road = (z0, z1) => {G.flat(-E, z0, E, z1, .03, P.road)}, walk = (x0, z0, x1, z1) => G.flat(x0, z0, x1, z1, .07, P.walk);
+    G.flat(-E, -E, E, E, 0, P.ground);
+    road(2.6, 10.4); road(zb - 10.4, zb - 2.6); road(zs + 2.6, zs + 10.4);
+    for (const [a, b] of skip) G.flat(a + 1.6, -E, b - 1.6, E, .035, P.road);
+    for (const [a, b] of [[-E, xl[0]], [xl[1], xr[0]], [xr[1], E]]) for (const z of [0, 10.4, zb - 2.6, zb - 13, zs, zs + 10.4]) walk(a, z, b, z + 2.6);
+    for (let x = -E; x < E; x += 6) if (!skip.some(([a, b]) => x + 3 > a - 1 && x < b + 1)) for (const z of [6.5, zb - 6.5, zs + 6.5]) G.flat(x, z - .07, x + 3, z + .07, .05, P.mark);
+    for (const [a, b] of skip) for (const z of [.6, 10.6]) for (let x = a + 2.1; x < b - 2; x += 1.1) G.flat(x, z, x + .55, z + 1.9, .05, P.mark);
+    if (show.context) {
+      if (main) {row(M, t, {z: 0, dir: -1, x: half, to: 210, seed: 11, skip}); row(M, t, {z: 0, dir: -1, x: -half, to: -210, sign: -1, seed: 29, skip})}
+      row(M, t, {z: zb, dir: 1, x: -210, to: 210, seed: 5, skip}); row(M, t, {z: zb - 13, dir: -1, x: -210, to: 210, seed: 17, skip, big: .34});
+      if (main) row(S, ts, {z: 13, dir: 1, x: -210, to: 210, seed: 41, skip, big: 0});
+      row(S, ts, {z: zs, dir: -1, x: -210, to: 210, seed: 53, skip, big: 0}); row(S, ts, {z: zs + 13, dir: 1, x: -210, to: 210, seed: 61, skip, big: .1});
+      for (let x = -200, i = 0; x < 200; x += 10.5, i++) {const j = (i * 37 % 10) / 10; if (skip.some(([a, b]) => x > a - 3 && x < b + 3)) continue; if (Math.abs(x) > half + 1.5) t.push([x, 1.5, 1.55 + j * .5]); ts.push([x + 4, 11.8, 1.5 + j * .5]); t.push([x + 2, zb - 1.3, 1.6 + j * .4])}
+      for (const [x, z] of [[-half - 21, 3.7], [-half - 33, 3.7], [half + 17, 3.7], [half + 38, 9.3], [-half - 9, 9.3], [half * .3 + 2, 9.3]]) car(z > 6 ? S : M, x, z, true, P.car);
+    }
+    G.into(g, {cast: false}); M.into(g); S.into(s); planted(g, t); planted(s, ts);
+  }
+
+  // The subject building: slabs, cladding, windows, balconies and roof, sized from the calculation.
+  function building(g, b, s) {
+    const M = new Mesher(), W = new Mesher(), fins = [], {x0, x1, z0, z1, st, fh} = b, H = st * fh, bw = x1 - x0, bd = z1 - z0;
+    const put = (side, u0, u1, y0, y1, o0, o1, hex) => side === "s" ? M.box(u0, y0, z1 + o0, u1, y1, z1 + o1, hex) : side === "n" ? M.box(u0, y0, z0 - o1, u1, y1, z0 - o0, hex) : side === "e" ? M.box(x1 + o0, y0, u0, x1 + o1, y1, u1, hex) : M.box(x0 - o1, y0, u0, x0 - o0, y1, u1, hex);
+    const pane = (side, a, c, y0, y1, o) => W.face(side === "s" ? [[a, y0, z1 + o], [c, y0, z1 + o], [c, y1, z1 + o], [a, y1, z1 + o]] : side === "n" ? [[c, y0, z0 - o], [a, y0, z0 - o], [a, y1, z0 - o], [c, y1, z0 - o]] : side === "e" ? [[x1 + o, y0, c], [x1 + o, y0, a], [x1 + o, y1, a], [x1 + o, y1, c]] : [[x0 - o, y0, a], [x0 - o, y0, c], [x0 - o, y1, c], [x0 - o, y1, a]], P.glass);
+    M.box(x0, 0, z0, x1, H, z1, P.clad, {ao: .86, top: P.slab});
+    const step = Math.max(.55, (bw + bd) / 110);
+    for (let x = x0 + step; x < x1; x += step) for (const z of [z0 - .01, z1 + .01]) fins.push(x, 0, z, x, H, z);
+    for (let z = z0 + step; z < z1; z += step) for (const x of [x0 - .01, x1 + .01]) fins.push(x, 0, z, x, H, z);
+    for (let i = 0; i < st; i++) {
+      const y = i * fh;
+      if (i || !b.house) M.box(x0 - .14, y + (i ? -.16 : 0), z0 - .14, x1 + .14, y + (i ? .14 : .22), z1 + .14, P.slab);
+      for (const [side, a, c] of [["s", x0, x1], ["n", x0, x1], ["e", z0, z1], ["w", z0, z1]]) {
+        const long = side === "s" || side === "n", bays = Math.max(1, Math.round((c - a) / (long ? 3.3 : 4.2))), bay = (c - a) / bays;
+        for (let k = 0; k < bays; k++) {
+          const m = a + (k + .5) * bay, door = i === 0 && side === "s" && k % 2 === 0, ww = Math.min(long ? 1.9 : 1.15, bay * .62), sill = y + (door ? .24 : long && !b.house ? .5 : .95), head = y + Math.min(fh - .42, 2.55);
+          if (head - sill < .5) continue;
+          put(side, m - ww / 2 - .09, m + ww / 2 + .09, sill - .09, head + .09, 0, .12, P.slab); pane(side, m - ww / 2, m + ww / 2, sill, head, .135);
+          if (ww > 1.3) put(side, m - .035, m + .035, sill, head, .13, .17, P.slab);
+          if (side === "s" && i > 0 && !b.house && k % 2 === 0 && s.fs > 2.2) {
+            const w = bay * .88; put(side, m - w / 2, m + w / 2, y - .08, y + .12, .12, 1.55, P.slab);
+            for (const o of [.6, 1.1]) M.line([m - w / 2, y + o, z1 + .14], [m - w / 2, y + o, z1 + 1.52], [m + w / 2, y + o, z1 + 1.52], [m + w / 2, y + o, z1 + .14]);
+            for (let j = 0; j <= 8; j++) M.line([m - w / 2 + w * j / 8, y + .12, z1 + 1.52], [m - w / 2 + w * j / 8, y + 1.1, z1 + 1.52]);
+          }
+        }
+      }
+    }
+    if (b.house) {
+      const wide = bw > 13 && bw > bd * 1.25, n = wide ? 2 : 1;
+      if (n === 1) M.gable(x0, z0, x1, z1, H, b.rise, bw >= bd, P.slate, P.clad, .45);
+      else {const m = (x0 + x1) / 2; M.gable(x0, z0, m, z1, H, b.rise, false, P.slate, P.clad, .3); M.gable(m, z0, x1, z1, H, b.rise, false, P.slate, P.clad, .3)}
+      M.box(x0 + .9, H, z0 + 1.6, x0 + 1.7, H + b.rise + .7, z0 + 2.4, P.slab);
+      if (s.fs > 2.2) {const m = x0 + bw / Math.max(1, Math.round(bw / 3.3)) / 2; M.box(m - 1.5, 2.72, z1, m + 1.5, 2.9, z1 + 1.7, P.slab); for (const x of [m - 1.4, m + 1.3]) M.box(x, 0, z1 + 1.5, x + .1, 2.72, z1 + 1.6, P.slab); M.box(m - 1.5, 0, z1, m + 1.5, .2, z1 + 1.7, P.slab)}
+    } else {
+      for (const a of [[x0 - .14, z0 - .14, x1 + .14, z0 + .12], [x0 - .14, z1 - .12, x1 + .14, z1 + .14], [x0 - .14, z0, x0 + .12, z1], [x1 - .12, z0, x1 + .14, z1]]) M.box(a[0], H - .1, a[1], a[2], H + .5, a[3], P.slab);
+      if (st > 2 && bw > 9) M.box(x1 - 6, H, z0 + 2, x1 - 2.4, H + 1.9, z0 + 2 + Math.min(4.5, bd * .4), P.slab);
+      for (let x = x0 + 1.4; x + 1.9 < x1 - (st > 2 ? 7 : 1); x += 2.2) for (let z = z0 + 1.6; z + 1.4 < z1 - .8; z += 2.6) {W.face([[x, H + .22, z + 1.3], [x + 1.9, H + .22, z + 1.3], [x + 1.9, H + .75, z], [x, H + .75, z]], P.glass); M.line([x, H + .22, z + 1.3], [x + 1.9, H + .22, z + 1.3], [x + 1.9, H + .75, z], [x, H + .75, z], [x, H + .22, z + 1.3])}
+    }
+    M.into(g, {edge: P.ink, opacity: .34}); g.add(lines(fins, P.ink, {opacity: .1}));
+    W.into(g, {mat: new T.MeshPhongMaterial({vertexColors: true, side: T.DoubleSide, shininess: 90, specular: "#8fa3b5"}), cast: true});
+  }
+  function acrylic(g, x0, y0, z0, x1, y1, z1, color, op, edge = .9) {
+    const m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), new T.MeshBasicMaterial({color, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, fog: false}));
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.renderOrder = 3; g.add(m);
+    const l = [...loop(x0, z0, x1, z1, y1), ...loop(x0, z0, x1, z1, y0)]; for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) l.push(x, y0, z, x, y1, z);
+    const e = lines(l, color, {opacity: edge}); e.renderOrder = 4; g.add(e);
+  }
+
+  let tags = [];
+  function label(x, y, z, text, cls = "") {const e = document.createElement("span"); e.className = "tag3 " + cls; e.textContent = text; layer.append(e); tags.push({e, p: V(x, y, z)})}
+  function clear() {
+    tags.forEach(t => t.e.remove()); tags = [];
+    for (const o of [root, south]) if (o) {scene.remove(o); o.traverse(c => {c.geometry?.dispose(); c.material?.dispose(); c.isInstancedMesh && c.dispose()})}
+    root = new T.Group(); south = new T.Group(); scene.add(root, south);
+  }
+
+  function site(s) {
+    const g = root, {w, d, fs, rs, ss} = s, L = new Mesher(), t = [], b = s.b, right = w / 2;
+    district(root, south, w / 2, Math.max(d, 34));
+    L.flat(-w / 2, -d, w / 2, 0, .1, P.lawn);
+    let drawn = 0, back = -d + .8;
+    const stop = b ? b.z0 - 1 : -fs;
+    if (s.cars) {
+      const cols = Math.floor((w - 1.6) / 2.7), pads = []; let rows = 0;
+      while (cols > 0 && drawn < s.cars && back + 5.5 <= stop) {for (let i = 0; i < cols && drawn < s.cars; i++, drawn++) pads.push([-w / 2 + .8 + i * 2.7, back]); rows++; back += rows % 2 ? 11.5 : 5.5}
+      if (pads.length) {
+        const end = Math.min(stop + .4, pads.at(-1)[1] + (rows % 2 ? 11.2 : 5.7)); L.flat(-w / 2 + .5, -d + .5, w / 2 - .5, end, .14, P.pave);
+        if (b && right - b.x1 >= 2.6) L.flat(Math.max(b.x1 + .3, right - 3.6), end, right - .25, 2.6, .135, P.pave); else if (!b) L.flat(right - 4, end, right - .5, 2.6, .135, P.pave);
+        for (const [x, z] of pads) L.line([x, .17, z], [x, .17, z + 5.4]); const [x, z] = pads.at(-1); L.line([x + 2.7, .17, z], [x + 2.7, .17, z + 5.4]);
+        pads.forEach(([x, z], i) => i * 7 % 5 < 3 && car(L, x + 1.35, z + 2.75, false));
+      }
+    }
+    L.into(g, {edge: P.line, opacity: .9});
+    if (!drawn && d - (b ? fs + b.z1 - b.z0 : 0) > 8) t.push([-w * .3, -d + 3.4, 2.3], [w * .28, -d + 4.2, 2.7], [0, -d + 2.8, 1.8]);
+    if (fs >= 3.5) {t.push([-w / 2 + 1.9, -1.9, 1.35]); if (w > 20 && !drawn) t.push([w / 2 - 2, -1.9, 1.45])}
+    planted(g, t); people(g, [[-w * .22, 1.2], [-w * .22 + .7, 1.35], [w / 2 + 7, 1.1], [-w / 2 - 12, 1.4], [w * .2, 11.6]]);
+    if (b) building(g, b, s);
+    g.add(lines(loop(-w / 2, -d, w / 2, 0, .2), P.ink, {opacity: 1}));
+    const ex0 = -w / 2 + ss, ex1 = w / 2 - ss, ez0 = -d + rs, ez1 = -fs;
+    if (ex1 > ex0 && ez1 > ez0) {
+      g.add(lines(loop(ex0, ez0, ex1, ez1, .24), P.accent, {dash: .9, over: true, opacity: .9}));
+      if (s.maxH && show.envelope) {acrylic(g, ex0, .24, ez0, ex1, s.maxH, ez1, P.accent, .055); label(ex0, s.maxH, ez1, `${s.maxHText} height limit`, "acc")}
+    }
+    if (b && s.maxH && b.top > s.maxH + .01) acrylic(g, b.x0 - .3, s.maxH, b.z0 - .3, b.x1 + .3, b.top, b.z1 + .3, P.bad, .4);
+    // Dimension lines, drawn over everything like a marked-up drawing.
+    const y = .3, zf = 1.4, xr = w / 2 + 1.6;
+    g.add(lines([-w / 2, y, zf, w / 2, y, zf, -w / 2, y, zf - .8, -w / 2, y, zf + .8, w / 2, y, zf - .8, w / 2, y, zf + .8, xr, y, -d, xr, y, 0, xr - .8, y, -d, xr + .8, y, -d, xr - .8, y, 0, xr + .8, y, 0], P.ink, {over: true, opacity: .85}));
+    label(0, y, zf, s.wText, "dim"); label(xr, y, -d / 2, s.dText, "dim"); if (b) label((b.x0 + b.x1) / 2, b.top + 1.2, (b.z0 + b.z1) / 2, s.text, "sub");
+    return {r: Math.max(20, Math.hypot(w + 6, d + 8) * .53, s.maxH * 1.15), t: [0, Math.min(s.maxH || 6, 24) * .34, -d / 2 + 1], drawn};
+  }
+
+  // Many lots along both sides of one street. Added capacity is the coloured part.
+  function block(s) {
+    const g = root, M = new Mesher(), A = new Mesher(), F = new Mesher(), wide = [0, 0], sides = [[], []];
+    for (const l of s.lots) {const i = wide[0] <= wide[1] ? 0 : 1; sides[i].push([l, wide[i]]); wide[i] += l.w}
+    const half = Math.max(...wide) / 2, deep = i => Math.max(34, ...sides[i].map(([l]) => l.d));
+    district(root, south, half, deep(0), deep(1), false);
+    sides.forEach((list, i) => list.forEach(([l, off]) => {
+      const x = off - wide[i] / 2, y = z => i ? 13 - z : z, zz = (a, b) => [Math.min(y(a), y(b)), Math.max(y(a), y(b))], [a, b] = zz(-l.d, 0);
+      F.flat(x, a, x + l.w, b, .1, l.color); F.line([x, .14, a], [x + l.w, .14, a], [x + l.w, .14, b], [x, .14, b], [x, .14, a]);
+      if (!l.bw) return;
+      const bx = x + (l.w - l.bw) / 2, [c, e] = zz(-l.fs - l.bd, -l.fs), h0 = Math.min(l.h0, l.h1), h1 = Math.max(l.h0, l.h1);
+      if (h0 > 0) {M.box(bx, 0, c, bx + l.bw, h0, e, P.block, {ao: .84, top: P.roof}); for (let k = 3; k < h0 - .4; k += 3) M.line([bx, k, c], [bx + l.bw, k, c], [bx + l.bw, k, e], [bx, k, e], [bx, k, c])}
+      if (h1 - h0 > .05) {A.box(bx, h0, c, bx + l.bw, h1, e, l.h1 > l.h0 ? P.accent : P.bad); label(bx + l.bw / 2, h1 + 2, (c + e) / 2, l.delta, l.h1 > l.h0 ? "add" : "cut")}
+    }));
+    F.into(g, {cast: false, edge: P.line, opacity: .9}); M.into(g); A.into(g, {edge: P.ink, opacity: .5});
+    return {r: Math.max(46, half * .8 + 14), t: [0, 5, 4]};
+  }
+
+  function draw() {
+    if (!renderer || !data) return;
+    clear(); const f = data.kind === "site" ? site(data) : block(data);
+    if (!frozen) {frame = f; aim()}
+    handle.hidden = data.kind !== "site" || !hooks.resize; wake(); return f.drawn;
+  }
+  function aim() {
+    const v = VIEWS[view]; Object.assign(goal, {fov: v.fov, r: frame.r * zoom * (view === "street" ? .86 : 1), x: frame.t[0], y: view === "plan" ? 0 : view === "street" ? frame.r * .3 : frame.t[1], z: frame.t[2]});
+  }
+  function place() {
+    const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
+    const a = cur.az * Math.PI / 180, e = cur.el * Math.PI / 180, half = Math.tan(cur.fov * Math.PI / 360), D = cur.r / (half * Math.min(1, w / h * .92)), t = V(cur.x, cur.y, cur.z);
+    cam.aspect = w / h; cam.fov = cur.fov; cam.near = Math.max(1, D - 420); cam.far = D + 700;
+    cam.position.set(t.x + Math.sin(a) * Math.cos(e) * D, t.y + Math.sin(e) * D, t.z + Math.cos(a) * Math.cos(e) * D);
+    cam.up.set(e > 1.5 ? -Math.sin(a) : 0, e > 1.5 ? 0 : 1, e > 1.5 ? -Math.cos(a) : 0); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    scene.fog.near = D + cur.r * .7; scene.fog.far = D + Math.max(150, cur.r * 3.1);
+    if (south) south.visible = !(cur.el < 17 && Math.cos(a) > .2);
+    const at = p => {const q = p.clone().project(cam); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h, q.z < 1]};
+    const used = [];
+    for (const {e: el, p} of tags) {
+      let [x, y, ok] = at(p); el.hidden = !ok || x < -40 || x > w + 40; if (el.hidden) continue;
+      const bw = el.offsetWidth / 2 + 3, bh = el.offsetHeight / 2 + 2; x = clamp(x, bw + 4, w - bw - 4);
+      for (let i = 0; i < 6; i++) {const o = used.find(u => Math.abs(u[0] - x) < u[2] + bw && Math.abs(u[1] - y) < u[3] + bh); if (!o) break; y = o[1] - o[3] - bh - 1}
+      used.push([x, y, bw, bh]); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+    }
+    if (data?.kind === "site") {const [x, y] = at(V(data.w / 2, .2, -data.d)); handle.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`}
+    hooks.turn?.(cur.az, cur.el);
+  }
+  function tick(now) {
+    raf = 0; const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; let moving = false;
+    const k = still.matches ? 1 : 1 - Math.exp(-dt * 8);
+    for (const q in goal) {const v = goal[q] - cur[q]; if (Math.abs(v) > .004) {cur[q] += v * k; moving = true} else cur[q] = goal[q]}
+    place(); renderer.render(scene, cam); if (moving) wake();
+  }
+  function wake() {if (!raf && renderer) raf = requestAnimationFrame(tick)}
+
+  function sunlight() {
+    const q = Math.PI / 180, lat = (light.lat ?? 44) * q, dec = {mar: 0, jun: 23.44, sep: 0, dec: -23.44}[light.day] * q, H = (light.hour - 12) * 15 * q;
+    const alt = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H)), az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)), up = alt > .02;
+    sun.visible = up; hemi.intensity = up ? P.sky : P.sky * .8; sun.intensity = P.sun * clamp(alt / .22, .35, 1);
+    const f = frame.t || [0, 0, -20], R = Math.max(95, frame.r * 1.7), c = Object.assign(sun.shadow.camera, {left: -R, right: R, top: R, bottom: -R, near: 1, far: 900}); c.updateProjectionMatrix();
+    sun.target.position.set(...f); sun.position.set(f[0] - Math.sin(az) * Math.cos(alt) * 400, Math.sin(alt) * 400, f[2] + Math.cos(az) * Math.cos(alt) * 400); sun.target.updateMatrixWorld(); wake();
+    return alt / q;
+  }
+  function theme() {
+    const r = document.documentElement.dataset.theme, dark = r ? r === "dark" : matchMedia("(prefers-color-scheme:dark)").matches; P = dark ? DARK : LIGHT;
+    if (!renderer) return; scene.background = new T.Color(P.bg); scene.fog.color.set(P.bg); hemi.color.set(dark ? "#cfd8e6" : "#ffffff"); hemi.groundColor.set(P.low); draw(); sunlight();
+  }
+
+  function init(el, h) {
+    host = el; hooks = h; layer = el.querySelector(".labels"); handle = el.querySelector(".grip");
+    try {renderer = new T.WebGLRenderer({antialias: true, powerPreference: "high-performance"})} catch {renderer = null; return false}
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+    const c = renderer.domElement; c.setAttribute("aria-hidden", "true"); el.prepend(c);
+    scene = new T.Scene(); scene.fog = new T.Fog(P.bg, 100, 300); cam = new T.PerspectiveCamera(26, 1, 1, 1000); hemi = new T.HemisphereLight(); sun = new T.DirectionalLight("#fffaf0", 2);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(hemi, sun, sun.target);
+    new ResizeObserver(() => {if (host.clientWidth && host.clientHeight) {renderer.setSize(host.clientWidth, host.clientHeight, false); place(); renderer.render(scene, cam)}}).observe(host);
+    new MutationObserver(theme).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]}); matchMedia("(prefers-color-scheme:dark)").addEventListener("change", theme);
+    // Drag to orbit, two fingers or buttons to zoom.
+    const fingers = new Map(); let gap = 0;
+    c.addEventListener("pointerdown", e => {fingers.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); gap = 0});
+    c.addEventListener("pointermove", e => {
+      const p = fingers.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fingers.size === 2) {const [a, b] = [...fingers.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) api.zoom(gap / n); gap = n; return}
+      if (view !== "3d") {view = "3d"; if (goal.el > 80) goal.el = 60; aim(); hooks.view?.("3d")}
+      goal.az -= dx * .32; goal.el = clamp(goal.el + (e.pointerType === "touch" ? 0 : dy * .25), 10, 80); cur.az = goal.az; cur.el = still.matches ? goal.el : cur.el; wake();
+    });
+    for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {fingers.delete(e.pointerId); gap = 0});
+    c.addEventListener("wheel", e => {if (!e.ctrlKey && !hooks.wheel()) return; e.preventDefault(); api.zoom(Math.exp(e.deltaY * .0012))}, {passive: false});
+    // The square grip on the rear corner of the lot resizes it.
+    const ray = new T.Raycaster(), floor = new T.Plane(V(0, 1, 0), 0), hit = V(0, 0, 0); let id = null;
+    handle.addEventListener("pointerdown", e => {id = e.pointerId; frozen = true; handle.setPointerCapture(id); e.preventDefault()});
+    handle.addEventListener("pointermove", e => {if (e.pointerId !== id) return; const b = host.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam); if (ray.ray.intersectPlane(floor, hit)) hooks.resize(hit.x * 2, -hit.z)});
+    for (const t of ["pointerup", "pointercancel"]) handle.addEventListener(t, e => {if (e.pointerId === id) {id = null; frozen = false; draw(); sunlight()}});
+    handle.addEventListener("keydown", e => {const k = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; if (k && data) {e.preventDefault(); hooks.resize(data.w + k[0], data.d + k[1])}});
+    theme(); return true;
+  }
+  const api = {
+    init, sun: o => {Object.assign(light, o); return renderer ? sunlight() : 0},
+    set(d) {const first = !data || data.kind !== d.kind; data = d; if (first) zoom = 1; const n = draw(); if (renderer && !frozen) sunlight(); return n},
+    view(v) {view = v; zoom = 1; const a = VIEWS[v]; goal.az = a.az + Math.round((cur.az - a.az) / 360) * 360; goal.el = a.el; if (data) aim(); wake()},
+    zoom(f) {zoom = clamp(zoom * f, .45, 2); aim(); wake()}, show(o) {Object.assign(show, o); draw()},
+    get state() {return {raf, tris: renderer?.info.render.triangles, calls: renderer?.info.render.calls}},
+  };
+  return api;
+})();

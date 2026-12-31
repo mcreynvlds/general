@@ -11,7 +11,8 @@
 | Model | Claude Opus 5.6 | Cheaper models | Higher cost per question; it also requires 30-day data retention | The eval shows a cheaper model is as accurate. Set `ZONING_MODEL` to test |
 | Citation check | Confirms the section was looked up | A second AI judging every claim | Does not prove the section supports the claim, so the text is shown beside the answer | Reviews find misread sections |
 | Lot shape | Rectangle from area and frontage | Real parcel geometry | Wrong on irregular and corner lots | Address lookup brings in parcel shapes |
-| Stack | Python, one HTML page, JSON files | React, database | No accounts or saved projects | Pilots need them |
+| Showing the result | 3D massing model inside the zoning envelope, with a section drawing | Numbers and tables only | A realistic building can look like an approved design, so it is labelled illustrative | People treat the drawing as a design |
+| Stack | Python, one HTML page, three.js for the model, JSON files | React, database | No accounts or saved projects | Pilots need them |
 
 ## The central tension: useful or safe
 
