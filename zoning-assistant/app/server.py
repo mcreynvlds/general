@@ -81,6 +81,7 @@ class Turn(BaseModel):
 class AskIn(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
     history: list[Turn] = Field(default=[], max_length=20)
+    context: str = Field(default="", max_length=14000)  # the lot on screen and passages from the person's own files
 
 
 class PolicyIn(BaseModel):
@@ -113,7 +114,8 @@ def index():
     return FileResponse(ROOT / "static" / "index.html")
 
 
-SCRIPTS = ("theme.js", "engine.js", "surroundings.js", "model.js", "app.js", "vendor/three.min.js")
+SCRIPTS = ("theme.js", "engine.js", "surroundings.js", "model.js", "library.js", "answers.js", "app.js", "vendor/three.min.js",
+           "vendor/pdf.min.js", "vendor/pdf.worker.min.js")
 
 
 @app.get("/{name}.js")
@@ -253,7 +255,7 @@ def api_portfolio(slug: str, body: PortfolioIn):
 def api_ask(slug: str, body: AskIn):
     b = bylaw_or_404(slug)
     try:
-        return {"mode": "ai", **assistant.ask(b, body.question, [t.model_dump() for t in body.history])}
+        return {"mode": "ai", **assistant.ask(b, body.question, [t.model_dump() for t in body.history], context=body.context)}
     except assistant.AssistantUnavailable as e:
         # Still useful without AI: show the matching bylaw text itself.
         return {"mode": "search", "notice": str(e), "sources": b.search(body.question, 5)}

@@ -200,3 +200,38 @@ def test_city_map_files_agree():
     # Most addresses are in a zone the calculator covers.
     known = {z["code"] for z in B.zones.values()} | {z["base"] for z in B.zones.values()}
     assert sum(any(zones[z][0].removesuffix("-WS") in known for z in a[3]) for a in places) / len(places) > 0.85
+
+
+ANSWERS = """
+const A=require(process.argv[1]+'/answers.js'),Z=require(process.argv[1]+'/engine.js'),L=require(process.argv[1]+'/library.js'),fs=require('fs');
+const {B,asks}=JSON.parse(fs.readFileSync(0,'utf8'));
+const ctx={Z,B,zone:B.zones.find(z=>z.code==='R3'),site:{frontage_m:15,depth_m:40,lot_area_m2:600,homes_left:true,homes_right:true,homes_rear:true,street_width_m:20},assume:{avg_unit_m2:75,surface_parking:true,back_doors:null}};
+const page=['1 Scope','','2.1 Trees','','Every oak tree must keep a fence 3 m from its trunk.','','2.2 Soil','','The soil is sandy.'];
+const file={key:'f1',name:'Site report.pdf',sections:L.sections([page])};
+const c3=[['C3','Shopping Centre Commercial',[14],[],'']];
+console.log(JSON.stringify({evals:asks.map(q=>A.reply(q,ctx).text),
+ file:A.reply('What does my report say about the oak tree?',{...ctx,docs:[file]}).text,
+ off:A.reply('What zone is this?',{...ctx,zone:null,here:c3,label:'400 Bayfield Street'}).text,
+ none:A.reply('purple elephants',ctx).found,
+ lot:A.reply('How many homes fit on 600 m2 in R3?',ctx).text,
+ split:L.numbered([['5.1 Uses','','Homes are permitted.','','5.2 Height','','The maximum is 10 m.'],['Except on corner lots.','','5.3 Parking','','Two spaces.']]).map(s=>[s.section,s.title,s.text,s.page,s.to||0])}));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_answers_without_ai():
+    from app.server import page_data
+    evals = json.loads((DATA_DIR.parent / "evals" / "barrie.json").read_text(encoding="utf-8"))
+    page = next(b for b in page_data() if b["slug"] == "barrie")
+    out = json.loads(subprocess.run(["node", "-e", ANSWERS, str(DATA_DIR.parent / "static")], input=json.dumps({"B": page, "asks": [e["q"] for e in evals]}),
+                                    capture_output=True, text=True, check=True).stdout)
+    # The questions used to judge the AI answers: the right section, with the fact in the text.
+    right = [e["q"] for e, text in zip(evals, out["evals"]) if f'[s. {e["section"]}' in text and all(re.search(x, text, re.I) for x in e["expect"])]
+    assert len(right) >= 23, sorted({e["q"] for e in evals} - set(right))
+    # Every section an answer cites exists.
+    for text in out["evals"]:
+        assert all(s in B.by_section for s in re.findall(r"\[s\. ([^\]]+)\]", text)), text
+    assert "fence 3 m" in out["file"] and "[f1 " in out["file"]
+    assert "400 Bayfield Street is zoned C3" in out["off"] and "Special provision 14" in out["off"]
+    assert out["none"] is False and "R3: up to 4 homes" in out["lot"]
+    assert out["split"] == [["5.1", "Uses", "Homes are permitted.", 1, 0], ["5.2", "Height", "The maximum is 10 m.\nExcept on corner lots.", 1, 2], ["5.3", "Parking", "Two spaces.", 2, 0]]

@@ -16,6 +16,8 @@ A zoning feasibility assistant. Ask a zoning bylaw questions in plain English, a
 
 - **Ask the bylaw:** Claude looks up the rules and answers with citations. Citations it never looked up are flagged.
 - **What fits on a lot:** drag the lot size and see it redrawn, with maximum units, the binding rule, the working for each rule, and the same lot in other zones. The count allows for landscaped strips, step-backs on upper floors, back yards, amenity area, private roads and shop space, so it asks about residential lots next door, the street width and back doors where they matter.
+- **Works without Claude:** on a plain web host, the page answers from its own copy of the bylaw: the numbers for a zone, permitted uses, definitions, what fits on a lot, and otherwise the closest passages word for word.
+- **Your own files:** add a PDF or text file and questions search it too. Files are read and stored in the person's browser. When Claude answers, it gets only the matching passages.
 - **Check a building:** each rule passed, or missed and by how much.
 - **Many lots and what-ifs:** total capacity from a CSV, before and after changing one rule.
 - **Any address in Barrie:** type an address, or drag the building to a spot. The page says which zone applies, with any special provision or hold, and takes the lot size from the City's property map. The zone is stored with the address, so it still shows when the 3D view or the map can't.
@@ -33,7 +35,7 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 uvicorn app.server:app --reload
 ```
 
-Open http://localhost:8000. Without credentials everything works except AI answers, which fall back to bylaw search. There is no login or rate limit, so keep it on your own machine.
+Open http://localhost:8000. Without credentials everything works, and questions are answered from the stored text instead of by Claude. There is no login or rate limit, so keep it on your own machine.
 
 ```
 pytest                        # tests
@@ -49,7 +51,7 @@ forms    -> server.py             -> engine.py (plain arithmetic)      -> units 
                                      store.py (data/<municipality>/*.json)
 ```
 
-The page uses `static/engine.js`, a copy of the calculator that responds while you drag. `tests/test_parity.py` fails if it disagrees with `engine.py`, so change both together. `static/app.js` runs the page, `static/theme.js` handles light and dark, `static/model.js` draws the 3D model with a bundled copy of three.js, and `static/surroundings.js` reads the map around the lot; none of them does any zoning maths. `python -m app.export dist` writes the page as static files.
+The page uses `static/engine.js`, a copy of the calculator that responds while you drag. `tests/test_parity.py` fails if it disagrees with `engine.py`, so change both together. `static/app.js` runs the page, `static/theme.js` handles light and dark, `static/model.js` draws the 3D model with a bundled copy of three.js, and `static/surroundings.js` finds addresses and reads the map around the lot; none of them does any zoning maths. `static/answers.js` answers questions without AI, and `static/library.js` reads and stores the person's own files with a bundled copy of PDF.js.
 
 ## What is loaded for Barrie
 
@@ -70,4 +72,7 @@ The page uses `static/engine.js`, a copy of the calculator that responds while y
 
 ## Hosting
 
-This folder shares a repository with the DDN Construction website. A rule in `netlify.toml` returns 404 for it on that site. The app needs a Python host, and would be better in its own repository.
+This folder shares a repository with the DDN Construction website. A rule in `netlify.toml` returns 404 for it on that site. It would be better in its own repository.
+
+- **Without AI:** `python -m app.export dist` writes the page as static files. Put `dist` on any web host; it needs no server, database or key.
+- **With AI answers:** run the Python app and give it Claude API credentials. Add a login and a rate limit first.

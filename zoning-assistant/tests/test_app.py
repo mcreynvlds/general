@@ -66,8 +66,9 @@ def test_split_sections_skips_contents_and_merges_repeats():
 def test_page_and_bylaws():
     page = web.get("/").text
     assert re.search(r"<h1 class=\"id\"><svg [^>]*aria-label=\"Homebase\"", page)  # the logo
+    reader = web.get("/library.js").text  # loads the PDF scripts only when a file is added
     for name in server.SCRIPTS:
-        assert f'src="{name}"' in page and web.get(f"/{name}").status_code == 200, name
+        assert (name.rpartition("/")[2] in reader if "/pdf." in name else f'src="{name}"' in page) and web.get(f"/{name}").status_code == 200, name
     assert web.get("/server.js").status_code == 404
     assert web.get("/api/bylaws").json()[0]["status"]
 
@@ -140,6 +141,12 @@ def test_ask_runs_the_engine_and_checks_citations():
     assert result["max_units"] == 7
     assert [s["section"] for s in r["sources"]] == ["5.2", "8.1"]
     assert r["unverified_citations"] == ["12.4"]
+
+
+def test_notes_from_the_page_go_with_the_question():
+    client, sent = scripted(say("See [f1 2.1]."))
+    r = assistant.ask(B, "Can I cut the oak?", client=client, context="[f1 2.1] Site report: keep the oak.")
+    assert "keep the oak" in json.dumps(sent[0]["messages"][-1]) and r["unverified_citations"] == []
 
 
 def test_ask_flags_a_real_section_that_was_never_looked_up():

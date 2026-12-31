@@ -6,6 +6,11 @@
   "exceptions": "13.",
   "surroundings_name": "Barrie, real buildings",
   "start": {"at": [111.2, 232.2], "street": "Worsley Street"},
+  "also_called": {
+    "neighbourhood mixed use": "NMU", "mixed use node": "MU1", "mixed use corridor": "MU2", "mixed use": ["MU1", "MU2"], "downtown": "C1", "central area": "C1",
+    "salem": "R5", "hewitt": "R5", "neighbourhood residential": "R5", "industrial": null, "business park": null, "institutional": null,
+    "agricultural": null, "open space zone": null, "environmental protection": null, "shopping centre": null, "transition centre": null, "general commercial": null, "highway 400": null
+  },
   "default_zone": "RM2",
   "sample_zones": ["R3", "RM2", "RA1-2", "MU2"],
   "not_loaded": "Zone numbers cover the residential, mixed use and downtown C1 zones. Not entered: RH, C2 to C5, industrial, institutional, open space and agricultural zones."

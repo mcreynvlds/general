@@ -7,6 +7,7 @@
 | When data is missing | Say "not evaluated" | Assume a typical value | Some answers feel incomplete | Never for bylaw limits |
 | Coverage | One place, done properly | Many places, thinly | A smaller market at first | The first municipality is verified and in use |
 | Finding bylaw text | Keyword search with synonyms | Vector embeddings | Misses some paraphrases (see baseline in [metrics](5-success-metrics.md)) | Real questions show search misses the AI cannot recover from by rephrasing |
+| The person's own files | Read and stored in their browser | Upload to our server | Not shared between devices or people, and clearing the browser removes them | Teams need to share files, which also needs accounts |
 | AI hosting | Loop runs in our server, on the Messages API | Hosted agent service | We run the server | Work becomes long-running, such as reading whole application packages |
 | Model | Claude Opus 5.6 | Cheaper models | Higher cost per question; it also requires 30-day data retention | The eval shows a cheaper model is as accurate. Set `ZONING_MODEL` to test |
 | Citation check | Confirms the section was looked up | A second AI judging every claim | Does not prove the section supports the claim, so the text is shown beside the answer | Reviews find misread sections |

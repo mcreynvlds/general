@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Homebase</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='519 -156 208 208'%3E%3Cstyle%3E@media(prefers-color-scheme:dark){path{fill:%23fff}}%3C/style%3E%3Cpath d='M617.6 2Q610.6 2 603.9 -0.1Q597.2 -2.2 591.8 -5.8Q586.4 -9.4 582.8 -13.9Q579.2 -18.4 578 -23L583.8 -25.6L583.2 -0.4H559.4V-148H584V-81L579.6 -83Q580.6 -87.8 584.1 -92.1Q587.6 -96.4 592.8 -99.9Q598 -103.4 604.2 -105.5Q610.4 -107.6 616.8 -107.6Q631 -107.6 641.9 -100.6Q652.8 -93.6 659.1 -81.2Q665.4 -68.8 665.4 -53Q665.4 -37 659.2 -24.6Q653 -12.2 642.1 -5.1Q631.2 2 617.6 2ZM612.4 -19.6Q620.8 -19.6 627.4 -23.9Q634 -28.2 637.8 -35.7Q641.6 -43.2 641.6 -53Q641.6 -62.6 637.9 -70Q634.2 -77.4 627.6 -81.6Q621 -85.8 612.4 -85.8Q603.8 -85.8 597.2 -81.6Q590.6 -77.4 586.8 -70Q583 -62.6 583 -53Q583 -43.2 586.8 -35.7Q590.6 -28.2 597.2 -23.9Q603.8 -19.6 612.4 -19.6Z M555 24H690V48H555Z'/%3E%3C/svg%3E">
-<meta name="claude:search" content="Homebase, a zoning feasibility workspace built around a 3D massing model. Set a lot and zone to see the most homes allowed, the rule that limits it, the zoning envelope, a dimensioned section drawing and a sun and shadow study. Also answers plain-English bylaw questions with section citations, checks a proposed building, and tests a rule change across a street of lots. A 3D city map, white or charcoal, sits beside a square full-height text panel, with the proposed building in orange. Loaded with the City of Barrie, Ontario zoning by-law 2009-141, not yet checked by a planner.">
+<meta name="claude:search" content="Homebase, a zoning feasibility workspace built around a 3D massing model. Enter an address in Barrie, or drag the building, to see its zone and the most homes allowed, the rule that limits it, the zoning envelope, a dimensioned section drawing and a sun and shadow study. Also answers plain-English questions from the bylaw and from PDFs the person adds, with section citations, checks a proposed building, and tests a rule change across a street of lots. A 3D city map, white or charcoal, sits beside a square full-height text panel, with the proposed building in orange. Loaded with the City of Barrie, Ontario zoning by-law 2009-141, not yet checked by a planner.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
 <script src="theme.js"></script>
@@ -92,6 +92,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:8px}legend{pad
 /* ask */
 #p-ask{min-height:100%;grid-template-rows:auto 1fr auto;gap:22px}#p-ask .stack{align-content:start}
 #chat{display:grid;gap:18px;align-content:start}#chat:empty{display:none}.q{justify-self:end;max-width:88%;background:var(--ink);color:var(--bg);padding:11px 17px;overflow-wrap:anywhere}.a{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.a .cite{min-height:0;font-size:inherit}.a .warn{white-space:normal;margin-top:14px}
+#yours{margin-top:20px}#files{list-style:none;margin:0;padding:0}#files:empty,#filemsg:empty{display:none}#files li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0}#files li>button:first-child{flex:1;min-width:0;border:0;background:none;padding:6px 0;min-height:44px;text-align:left;display:grid;overflow-wrap:anywhere;line-height:1.35}#files b{font-weight:550}#files span{font-size:14px;color:var(--mute)}#files li>button:last-child{flex:none;border:0;background:none;min-height:44px;padding:0 10px;font-size:14px;font-weight:550;color:var(--mute)}#files li>button:hover{color:var(--ink)}
 #chips{display:grid;gap:8px}#chips button{border:0;background:var(--soft);text-align:left;padding:13px 16px;min-height:50px;display:flex;justify-content:space-between;gap:12px;align-items:center;font-weight:500;line-height:1.35}#chips button:hover{background:var(--hover)}
 #askform{display:flex;align-items:center;background:var(--soft);padding:6px}#askform:focus-within{box-shadow:0 0 0 2px var(--acc)}#q{flex:1;border:0;background:none;resize:none;padding:11px 8px 11px 16px;outline:0;height:46px}
 details:not([open])>:not(summary){display:none}details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px;font-weight:600;list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:"";width:8px;height:8px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 4px 0 2px}[open]>summary::before{transform:rotate(45deg) translate(-2px,-2px)}
@@ -209,10 +210,12 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
 </section>
 
 <section id="p-ask" aria-label="Ask the bylaw" hidden>
-  <div class="stack"><h2>Ask the bylaw</h2><p class="m">Claude looks up the rules, runs the calculator and links the section behind each answer.</p><p class="stat"></p></div>
+  <div class="stack"><h2>Ask the bylaw</h2><p class="m">Answers come from the bylaw stored here, the lot on screen and any files you add. Each one links to the section behind it.</p><p class="stat"></p></div>
   <div class="stack"><div id="chat" aria-live="polite"></div><div id="chips"></div></div>
   <div class="stack">
     <form id="askform"><textarea id="q" rows="1" maxlength="2000" aria-label="Your question" placeholder="How tall can I build in R3?"></textarea><button class="btn main" id="askb">Ask</button></form>
+    <div class="stack" id="yours"><h3>Your files</h3><p class="s m">Add a bylaw, report or plan and your questions will search it too. Files stay in this browser. When Claude answers, it sees only the passages that match.</p>
+      <ul id="files"></ul><div><label class="btn file">Add a PDF or text file<input type="file" id="addfile" multiple accept=".pdf,.txt,.md,application/pdf,text/plain"></label></div><p class="s" id="filemsg" role="status"></p></div>
     <details id="browse"><summary>Read the bylaw text</summary><input class="inp" type="search" id="find" placeholder="Word, section, street or SP number" aria-label="Search the bylaw"><div id="toc"></div></details>
   </div>
 </section>
@@ -244,6 +247,8 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
 <script src="vendor/three.min.js"></script>
 <script src="surroundings.js"></script>
 <script src="model.js"></script>
+<script src="library.js"></script>
+<script src="answers.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -26,7 +26,7 @@
 | M4 | Plain-English questions | Answer cites sections; numbers come from the engine | Built; tested against a scripted API, not yet against live Claude |
 | M5 | Citation check | A cited section the assistant never looked up is flagged to the user | Built |
 | M6 | Data status always visible | Fictional, unverified or verified banner on every screen | Built |
-| M7 | Works without AI | Failure falls back to bylaw search; the calculators are unaffected | Built |
+| M7 | Works without AI | Runs on a plain web host. Questions are answered from the stored bylaw with citations; the calculators are unaffected | Built. Finds the right section and fact for 23 of the 26 test questions. It matches words, so it misses some paraphrases and can't weigh two rules against each other |
 | M8 | One real municipality, checked by a planner | A planner signs off on every zone value | Barrie: 16 zones entered and compared with the PDF. **Planner check not done: blocks any public launch** |
 | **Should have** | | | |
 | S1 | Same lot across zones | Ranked, with unknowns last | Built |
@@ -36,6 +36,7 @@
 | S5 | Site-specific exceptions and overlays | Exception rules override the base zone | The page names the special provisions and holds on the property and links to their text. Not applied to the numbers |
 | S6 | Real surroundings in the 3D view | Lot sits on a real street among real buildings; accepts a GeoJSON map | Built for all of Barrie, loaded one area at a time |
 | S7 | Rules about space on the lot | Strips, step-backs, back yards, private roads, shop space and ground-level amenity area come off the count | Built for every Barrie zone entered |
+| S8 | The person's own files | PDFs and text files are stored and searched along with the bylaw; a scan is refused with the reason | Built. Kept in one browser, so not shared between devices. Numbers in a file never reach the calculator |
 | **Could have** | | | |
 | C1 | Provincial overrides (Ontario additional residential unit rules) | Applied on top of the bylaw, with citations | Not started |
 | C2 | PDF feasibility report | Includes working, citations and gaps | Not started |
@@ -45,7 +46,7 @@
 
 - **Accuracy:** launch gates are in [metrics](5-success-metrics.md).
 - **Speed:** calculator results in under 1 second. Measured: 5,000 lots in about 0.4 s of engine time. AI answer time has not been measured.
-- **Privacy:** questions go to the Claude API and may contain addresses or deal details. Say so before launch. The server stores no questions.
+- **Privacy:** questions go to the Claude API and may contain addresses or deal details. Say so before launch. The server stores no questions. Files a person adds stay in their browser; only the passages that match a question are sent.
 - **Accessibility:** WCAG 2.1 AA is the target; a full audit has not been done.
 - **Security:** there is no login or rate limit, so do not expose it publicly as is. Each question costs money.
 

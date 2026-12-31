@@ -11,7 +11,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", *SCRIPTS, "vendor/three.LICENSE.txt"):
+    for name in ("index.html", *SCRIPTS, "vendor/three.LICENSE.txt", "vendor/pdf.LICENSE.txt"):
         (out / name).parent.mkdir(exist_ok=True)
         shutil.copy(ROOT / "static" / name, out / name)
     for slug, path in MAPS.items():
