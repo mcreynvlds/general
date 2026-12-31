@@ -109,14 +109,15 @@ function proposed(g){
 }
 let form=null;
 function model(){
-  if(mode==="policy"){$("credit").textContent="";$("drawn").classList.remove("map");$("fit").textContent="Your lots on a made-up street, at true scale.";return gl&&Model.set({kind:"block",lots:streetLots})}
+  if(mode==="policy"){$("credit").textContent="";$("drawn").classList.remove("map");$("how").textContent="";$("fit").textContent="Your lots on a made-up street, at true scale.";return gl&&Model.set({kind:"block",lots:streetLots})}
   const g=lot(),c=mode==="check",p=c?proposal():null;form=c?proposed(g):allowed(g);
   const cars=off?0:c?p.parking_spaces||0:$("park").checked?res.parking_required||0:0,b=off?form=null:form;
   if(!gl)return;
   const P=map&&place,gone=P?Surroundings.onLot(map,place,g.w,g.d):[];
   const n=Model.set({kind:"site",...g,bare:off,edge:Zoning.strips(zone,site(),cars),road:val("private_road_m"),real:P?{map,place,gone}:null,wait,maxHText:val("max_height_m")?`${f(g.maxH)} m height limit`:`${plural(res.storeys||0,"storey")} fit`,b,cars:Math.min(cars,400),wText:`${f(g.w)} m`,dText:`${f(g.d)} m`,text:c?`${p.units?plural(p.units,"home")+", ":""}${plural(b?.st??0,"storey")}`:plural(res.max_units||0,"home")});
   $("credit").textContent=P?map.credit:"";$("drawn").classList.toggle("map",!!(P&&map.credit));
-  $("fit").textContent=(off?"This zone isn't covered, so no building is drawn. ":!b?c?"Enter a footprint and a height or storeys to see the building. ":"No building fits these rules. ":"")+(n<cars?`${n} of ${cars} parking spaces fit behind the building as drawn. `:"")+((P?`Drag the ${b?"building":"lot"} to move it. `:"")+(wide.matches?"Hold Ctrl and drag to slide the map.":""));
+  $("fit").textContent=(off?"This zone isn't covered, so no building is drawn. ":!b?c?"Enter a footprint and a height or storeys to see the building. ":"No building fits these rules. ":"")+(n<cars?`${n} of ${cars} parking spaces fit behind the building as drawn.`:"");
+  $("how").textContent=(P?`Drag the ${b?"building":"lot"} to move it. `:"")+(wide.matches?"Ctrl + drag to pan.":"");
   $("mapnote").textContent=!P?wait?"Loading the map…":map?"":"A made-up street, drawn at true scale.":`Real buildings and streets. ${gone.length?`${gone.length===1?"One building stands":gone.length+" buildings stand"} on this spot and ${gone.length===1?"is":"are"} left out of the view. `:""}${map.guessed?`${f(map.guessed)} of ${f(map.buildings.length)} buildings have no height on record and are drawn 6 m tall. `:""}${map.zoning?`Zones, addresses and lot sizes are the City's, downloaded ${day(map.zoning.downloaded)}. ${map.zoning.credit}`:"No zoning map comes with this one, so pick the zone yourself."}`;
 }
 

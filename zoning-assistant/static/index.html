@@ -43,16 +43,17 @@ nav a:hover,nav a[aria-current]{color:var(--ink)}nav a[aria-current]::after{cont
 .seg{padding:4px}.seg button{min-height:44px;padding:0 16px;font-size:15px;font-weight:550;color:var(--mute);white-space:nowrap}.seg button:hover{color:var(--ink)}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #views{left:20px;bottom:20px}#layers{left:20px;bottom:84px}#layers button{display:flex;align-items:center;gap:8px;padding:0 11px}#layers button::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid var(--edge)}#layers button[aria-pressed=true]{background:none;color:var(--ink)}#layers button[aria-pressed=true]::before{background:var(--fill);border-color:var(--fill)}#layers b,#layers i{font:inherit}#layers b{display:none}
 #tools{right:20px;top:88px;flex-direction:column;padding:4px}#tools button,#north{width:44px;height:44px;display:grid;place-items:center;padding:0}#tools button:hover{background:var(--soft)}
-#sunbar{left:270px;right:20px;bottom:20px;align-items:center;gap:12px;padding:0 20px 0 4px;min-height:52px}
+#sunbar{left:280px;right:20px;bottom:20px;align-items:center;gap:12px;padding:0 20px 0 4px;min-height:52px}
 #play{width:48px;height:48px;display:grid;place-items:center;flex:none;padding:0}
 #season{border:0;padding:0;min-height:44px;font-weight:550;font-size:15px;flex:none;background-color:transparent!important;background-position:right 4px center!important;padding-right:24px!important}#sunbar input{flex:1}#clock{flex:none;width:76px;text-align:right;font-size:15px;font-weight:600}
 /* The address box, right above the timeline, with any message about it and the map's credit on top. */
-#seek{position:absolute;left:270px;right:20px;bottom:84px;display:grid;gap:8px;pointer-events:none}#find1{display:grid;gap:8px}#find1[hidden]{display:none}#miss,#combo{pointer-events:auto}#stage:has(#nogl:not([hidden])) #seek{left:20px;bottom:20px}
+#seek{position:absolute;left:280px;right:20px;bottom:84px;display:grid;gap:8px;pointer-events:none}#find1{display:grid;gap:8px}#find1[hidden]{display:none}#miss,#combo{pointer-events:auto}#stage:has(#nogl:not([hidden])) #seek{left:20px;bottom:20px}
 #combo,#miss{background:var(--glass);box-shadow:var(--lift);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}#combo{position:relative;display:flex;align-items:center;border-radius:99px;padding:4px 4px 4px 18px}#combo svg{flex:none}#combo:focus-within{outline:2px solid var(--ink);outline-offset:2px}
 #address{flex:1;min-width:0;min-height:44px;border:0;background:none;color:inherit;font:inherit;font-size:16px;font-weight:550;padding:0 12px;outline:0}#address::placeholder{color:var(--mute);opacity:1}#addressb{min-height:44px;padding:0 20px;border:0;border-radius:99px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:550}
 #hits{position:absolute;z-index:3;inset:auto 0 calc(100% + 8px);background:var(--bg);border-radius:20px;box-shadow:var(--lift);max-height:min(330px,50svh - 160px);overflow-y:auto;overscroll-behavior:contain;padding:6px}#hits>*{padding:11px 14px;min-height:44px}#hits>div{cursor:pointer;border-radius:14px;font-weight:550}#hits>:is(div:hover,[aria-selected=true]){background:var(--soft)}
 #miss{display:flex;gap:4px 12px;align-items:center;border-radius:20px;padding:6px 6px 6px 18px;font-size:15px;line-height:1.4;font-weight:500}#miss span{flex:1}#miss button{flex:none;min-height:44px;min-width:44px;border:0;background:none;color:inherit;font-size:15px;font-weight:600;border-radius:99px}#miss button:last-child{font-size:24px;line-height:1;font-weight:400}#miss button:hover{background:var(--soft)}#miss::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--bad)}
-#drawn{justify-self:end;max-width:324px;text-align:right;text-wrap:balance;font-size:12px;line-height:1.4;border-radius:12px;padding:6px 10px;background:color-mix(in srgb,var(--stage) 80%,transparent)}#credit:not(:empty){display:block}
+/* As wide as the map: what the drawing leaves out on its own line, then how to move and the credit side by side. */
+#drawn{margin-left:-260px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;font-size:12px;line-height:1.5;border-radius:14px;padding:7px 14px;background:color-mix(in srgb,var(--stage) 84%,transparent)}#drawn[hidden],#drawn span:empty{display:none}#fit{flex-basis:100%}
 #nogl{position:absolute;inset:0;display:grid;place-content:center;padding:32px;text-align:center;color:var(--mute)}
 
 /* panel */
@@ -109,7 +110,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font
 dialog{border:0;border-left:1px solid var(--line);padding:0;background:var(--bg);color:var(--ink);width:min(560px,100%);max-width:none;max-height:none;height:100%;margin:0 0 0 auto}dialog::backdrop{background:#0b0b0c73}#dc{flex:none}dialog>div{grid-template-columns:minmax(0,1fr);padding:28px;display:grid;gap:20px;align-content:start}#dp{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;line-height:1.6;overflow-wrap:anywhere}#dp pre{margin:0;padding:16px;background:var(--soft);overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;letter-spacing:0;overflow-wrap:normal}
 
 @media(min-width:941px) and (max-width:1359px){:root{--w:420px}nav,main>section{padding-inline:24px}nav a{font-size:14px}}
-@media(min-width:941px) and (max-width:1240px){#sunbar,#seek{left:20px}#views,#layers{bottom:148px}#layers{left:254px}#drawn{margin-bottom:64px}}
+@media(min-width:941px) and (max-width:1240px){#sunbar,#seek{left:20px}#views,#layers{bottom:148px}#layers{left:254px}#drawn{margin:0 0 64px}}
 @media(min-width:941px) and (max-width:1060px){:root{--w:380px}nav b{display:none}nav i{display:block}#layers button{padding:0 10px}#layers{left:246px}}
 
 /* stacked: phones, tablets and narrow panes */
@@ -124,8 +125,8 @@ nav{z-index:20;inset:auto 0 0;width:auto;height:auto;padding:0 max(4vw - 14px,2p
 /* The strip under the map that carries the credit. */
 #stage::after{content:"";position:absolute;inset:auto 0 0;height:26px;background:var(--bg);border-top:1px solid var(--line);pointer-events:none}
 main{position:static;width:auto;border:0;overflow:visible}main>section{padding:0 max(4vw,16px) 40px;gap:36px}
-#views{left:12px;bottom:152px}#tools{right:12px;top:68px;padding:1px}#sunbar{left:12px;right:12px;bottom:38px;min-height:46px;gap:8px;padding-right:16px}#play{width:46px;height:46px}#layers,#drawn:not(.map),#fit{display:none}
-#seek{display:contents}#find1{position:absolute;z-index:1;left:12px;right:12px;bottom:92px}#miss{font-size:14px;line-height:1.35;padding-left:14px;gap:4px 8px}#stage:has(#nogl:not([hidden])) #find1{bottom:38px}#drawn{position:absolute;z-index:1;inset:auto 0 0;max-width:none;padding:0 30px 4px;text-align:center;font-size:11px;color:var(--mute);background:none}[data-mode=policy] :is(#drawn:not(.map),#fit){display:block}
+#views{left:12px;bottom:152px}#tools{right:12px;top:68px;padding:1px}#sunbar{left:12px;right:12px;bottom:38px;min-height:46px;gap:8px;padding-right:16px}#play{width:46px;height:46px}#layers,#drawn:not(.map),#fit,#how{display:none}
+#seek{display:contents}#find1{position:absolute;z-index:1;left:12px;right:12px;bottom:92px}#miss{font-size:14px;line-height:1.35;padding-left:14px;gap:4px 8px}#stage:has(#nogl:not([hidden])) #find1{bottom:38px}#drawn{position:absolute;z-index:1;inset:auto 0 0;margin:0;padding:0 30px 4px;justify-content:center;font-size:11px;color:var(--mute);background:none}[data-mode=policy] #drawn:not(.map){display:flex}[data-mode=policy] #fit{display:block;flex-basis:auto}
 #nogl{inset:0 0 30px}
 #p-ask{padding-top:82px;min-height:calc(100svh - 72px)}
 /* While typing, give the keyboard room: the model scrolls away and the tab bar hides. */
@@ -162,7 +163,7 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
     <button type="button" id="rl" aria-label="Turn left" title="Turn left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3v6h6M5.500 9A8 8 0 1 1 4 14"/></svg></button><button type="button" id="rr" aria-label="Turn right" title="Turn right"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 3v6h-6M18.500 9A8 8 0 1 0 20 14"/></svg></button>
     <button type="button" id="home" hidden aria-label="Back to the lot" title="Back to the lot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button></div>
   <div class="float seg" id="layers" role="group" aria-label="Layers"><button type="button" data-l="envelope" aria-pressed="true"><b>Zoning envelope</b><i>Envelope</i></button><button type="button" data-l="context" aria-pressed="true">Neighbours</button></div>
-  <div id="seek"><p id="drawn"><span id="fit"></span><span id="credit"></span></p>
+  <div id="seek"><p id="drawn"><span id="fit"></span><span id="how"></span><span id="credit"></span></p>
     <div id="find1" hidden><p id="miss" role="alert"></p>
       <div id="combo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/></svg><input id="address" type="text" role="combobox" aria-label="Address" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" maxlength="120" placeholder="Enter an address"><button type="button" id="addressb">Find</button><div id="hits" role="listbox" aria-label="Matching addresses" hidden></div></div></div></div>
   <div class="float" id="sunbar"><button type="button" id="play" aria-label="Play the day's shadows"></button>

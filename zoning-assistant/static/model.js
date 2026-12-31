@@ -440,12 +440,12 @@ float lowered(vec4 b) {
       if (!keep) {mine.position.set(0, 0, 0); mine.rotation.y = 0; size.value.set(0, 0); renderer.shadowMap.needsUpdate = true; return draw()}
       goal.az -= spin; cur.az -= spin; centre(); hooks.move(to); if (!still.matches) {cur.x = from.x; cur.z = from.z} wake();
     }
-    // Ctrl, Shift or Cmd with a drag slides the map, and so does the right or middle button.
+    // Ctrl, Shift or Cmd with a drag slides the map, and so does the right button. The middle button always turns the view, even over the building.
     let sliding = false; c.addEventListener("contextmenu", e => e.preventDefault());
     c.addEventListener("pointerdown", e => {
       fingers.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); if (fingers.size > 1) {if (carry) letGo(false); return}
-      sliding = e.pointerType !== "touch" && (e.button > 0 || e.ctrlKey || e.metaKey || e.shiftKey); if (sliding) {host.classList.add("moving"); if (e.button) e.preventDefault()}
-      const y = sliding ? null : held(e), from = y !== null && over(e, y); if (from) carry = {id: e.pointerId, y, from, x0: e.clientX, y0: e.clientY};
+      const roll = e.pointerType === "mouse" && e.button === 1; sliding = !roll && e.pointerType !== "touch" && (e.button > 0 || e.ctrlKey || e.metaKey || e.shiftKey); if (sliding || roll) {host.classList.add("moving"); if (e.button) e.preventDefault()}
+      const y = sliding || roll ? null : held(e), from = y !== null && over(e, y); if (from) carry = {id: e.pointerId, y, from, x0: e.clientX, y0: e.clientY};
     });
     c.addEventListener("pointermove", e => {
       const p = fingers.get(e.pointerId); if (!p) {if (e.pointerType === "mouse") host.classList.toggle("grab", held(e) !== null); return} if (fingers.size > 1 || gap) return; if (carry) return haul(e);
@@ -453,7 +453,9 @@ float lowered(vec4 b) {
       if (view !== "3d") {view = "3d"; if (goal.el > 80) goal.el = 60; aim(); hooks.view?.("3d")}
       goal.az -= dx * .32; goal.el = clamp(goal.el + (e.pointerType === "touch" ? 0 : dy * .25), 10, 80); cur.az = goal.az; cur.el = still.matches ? goal.el : cur.el; wake();
     });
-    for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {fingers.delete(e.pointerId); if (sliding && !fingers.size) {sliding = false; host.classList.remove("moving"); sunlight()} if (carry?.id === e.pointerId) letGo(t === "pointerup")});
+    for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {fingers.delete(e.pointerId); if (!carry) host.classList.remove("moving"); if (sliding && !fingers.size) {sliding = false; sunlight()} if (carry?.id === e.pointerId) letGo(t === "pointerup")});
+    // Stops the browser's own middle-button scrolling.
+    c.addEventListener("mousedown", e => {if (e.button === 1) e.preventDefault()});
     addEventListener("keydown", e => {if (e.key === "Escape" && carry) letGo(false)});
     // Two fingers zoom, turn and slide, and belong to the model alone. Without this the page scrolls under a pinch and cuts it short.
     let gap = 0, mid = null, slant = 0; const between = e => [(e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2], lean = e => Math.atan2(e.touches[1].clientY - e.touches[0].clientY, e.touches[1].clientX - e.touches[0].clientX) * 180 / Math.PI, apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
