@@ -11,7 +11,12 @@ from app.engine import Assumptions, Proposal, Site, best, check_proposal, feasib
 from app.store import load
 
 ROOT = Path(__file__).resolve().parent.parent
+FIXTURES = Path(__file__).parent / "data"
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+
+
+def town(slug):
+    return load(slug) if slug == "barrie" else load(slug, FIXTURES)
 
 
 def node(script, data):
@@ -24,7 +29,7 @@ def node(script, data):
 @pytest.mark.parametrize("slug", ["sampleton", "barrie"])
 def test_js_and_python_agree(slug):
     rnd = random.Random(7)
-    zones = list(load(slug).zones.values())
+    zones = list(town(slug).zones.values())
     # Thinned-out zones exercise the "rule not in dataset" paths.
     for z in list(zones):
         for _ in range(6):
@@ -71,8 +76,9 @@ def test_best_building_type_agrees():
 
 @pytest.mark.parametrize("slug", ["sampleton", "barrie"])
 def test_search_agrees(slug):
-    b = load(slug)
-    asked = [c["q"] for c in json.loads((ROOT / "evals" / f"{slug}.json").read_text(encoding="utf-8"))]
+    b = town(slug)
+    path = ROOT / "evals" / "barrie.json" if slug == "barrie" else FIXTURES / slug / "questions.json"
+    asked = [c["q"] for c in json.loads(path.read_text(encoding="utf-8"))]
     asked += ["1080 Lockhart Road", "SP-690", "5.3.6.1", "What does lot coverage mean?", "RA1-2 parking", "", "zzz"]
     got = node("c.asked.map(q=>E.search(c.sections,q,8,{exceptions:c.exceptions,zones:c.zones}).map(s=>s.section))",
                {"asked": asked, "sections": b.sections, "zones": list(b.zones.values()), "exceptions": b.meta.get("exceptions", "")})

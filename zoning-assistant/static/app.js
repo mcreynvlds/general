@@ -251,18 +251,20 @@ function toc(){const q=$("find").value.trim(),L=q?Zoning.search(B.sections,q,30,
 $("find").oninput=toc;
 
 $("copy").onclick=async()=>{
-  const s=site(),t=[`Zoning feasibility: ${zone.label}, ${zone.name}, ${B.name}`,`Lot: ${f(s.frontage_m)} m x ${f(s.depth_m)} m, ${f(s.lot_area_m2)} m²`,`Most homes: ${res.max_units??"unknown"}${res.binding.length?` (limited by ${res.binding.join(" and ").toLowerCase()})`:""}`,"",...res.limits.map(l=>`${l.rule}: ${l.max_units} homes. ${l.working} [${l.sections.map(x=>"s. "+x).join(", ")}]${l.assumed?" (estimate)":""}`),"",...res.lot_conformity.filter(c=>c.status==="fail").map(c=>`${c.rule} is below the ${f(c.required)} minimum [${c.sections.map(x=>"s. "+x).join(", ")}]`),...zone.not_modelled.map(t=>`Could lower the count: ${t}`),...res.notes,`Assumes homes of ${$("u").value} m² and ${$("park").checked?"all parking at ground level":"no limit from ground-level parking"}.`,$("gaps").textContent,"Preliminary screen, not a zoning certificate or legal advice."].join("\n");
+  const s=site(),t=[`Homebase zoning summary: ${zone.label}, ${zone.name}, ${B.name}`,`Lot: ${f(s.frontage_m)} m x ${f(s.depth_m)} m, ${f(s.lot_area_m2)} m²`,`Most homes: ${res.max_units??"unknown"}${res.binding.length?` (limited by ${res.binding.join(" and ").toLowerCase()})`:""}`,"",...res.limits.map(l=>`${l.rule}: ${l.max_units} homes. ${l.working} [${l.sections.map(x=>"s. "+x).join(", ")}]${l.assumed?" (estimate)":""}`),"",...res.lot_conformity.filter(c=>c.status==="fail").map(c=>`${c.rule} is below the ${f(c.required)} minimum [${c.sections.map(x=>"s. "+x).join(", ")}]`),...zone.not_modelled.map(t=>`Could lower the count: ${t}`),...res.notes,`Assumes homes of ${$("u").value} m² and ${$("park").checked?"all parking at ground level":"no limit from ground-level parking"}.`,$("gaps").textContent,"Preliminary screen, not a zoning certificate or legal advice."].join("\n");
   try{await navigator.clipboard.writeText(t);$("copy").textContent="Copied"}catch{$("dt").textContent="Feasibility summary";swap("dp",prose(t));$("dlg").showModal()}
   setTimeout(()=>$("copy").textContent="Copy summary with citations",1800)};
 
 // Sections of the page, kept in the address so each can be linked to.
 const wide=matchMedia("(min-width:941px)"),MODES=["site","ask","check","policy"];
+// On phones the model moves in beside the controls of the open section. Wide screens keep it in its own column.
+function seat(){const s=$("stage"),lead=!wide.matches&&document.querySelector(`#p-${mode} .lead`);if(lead){if(s.parentNode!==lead)lead.prepend(s)}else if(s.parentNode!==document.body)document.querySelector("main").before(s);s.hidden=!wide.matches&&!lead}
 function route(){
   const was=mode,m=location.hash.slice(1);mode=MODES.includes(m)?m:"site";document.body.dataset.mode=mode;
   for(const x of MODES)$("p-"+x).hidden=x!==mode;for(const a of $("nav").children)a.hash==="#"+mode?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");
   $("layers").children[0].hidden=mode==="policy";
   if(was!==mode){document.querySelector("main").scrollTop=0;scrollTo(0,0)}
-  pin();if(res){if(mode==="site")section();if((was==="policy")!==(mode==="policy"))setView("3d");model()}
+  seat();if(res){if(mode==="site")section();if((was==="policy")!==(mode==="policy"))setView("3d");model()}
 }
 addEventListener("hashchange",route);
 
@@ -276,9 +278,9 @@ let playing=0;const PLAY="M7 4v14l11-7Z",STOP="M6 5h4v12H6ZM13 5h4v12h-4Z",face=
 const halt=()=>{cancelAnimationFrame(playing);playing=0;face()};
 $("play").onclick=()=>{if(playing)return halt();let t=+$("hour").value>=19?6:+$("hour").value,last=performance.now();const step=now=>{t+=(now-last)/1000*1.6;last=now;if(t>=20){$("hour").value=20;sun();return halt()}$("hour").value=t;sun();playing=requestAnimationFrame(step)};playing=requestAnimationFrame(step);face()};
 $("hour").oninput=()=>{if(playing)halt();sun()};$("season").onchange=sun;
-// On phones the model stays pinned beside the controls, then scrolls away with the reading below them.
-const pin=()=>{const e=document.querySelector(`#p-${mode} .read`),s=$("stage");s.style.top=wide.matches||!e?"":Math.min(0,e.getBoundingClientRect().top-s.offsetHeight)+"px"};
-addEventListener("scroll",pin,{passive:true});addEventListener("resize",pin);
+wide.addEventListener("change",()=>{seat();model()});
+const SUN="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M4.900 4.900l1.800 1.800M17.300 17.300l1.800 1.800M4.900 19.100l1.800-1.800M17.300 6.700l1.800-1.800",MOON="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z";
+Theme.watch(t=>{const to=t==="dark"?"light":"dark";$("themei").setAttribute("d",to==="light"?SUN:MOON);$("theme").setAttribute("aria-label",`Switch to ${to} mode`);$("theme").title=`Switch to ${to} mode`});$("theme").onclick=Theme.toggle;
 gl=!!self.THREE&&Model.init($("stage"),{wheel:()=>wide.matches,floats:()=>["views","tools","layers","sunbar","drawn"].map($),view:v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v))},move:at=>{const p=Surroundings.nearest(map,at);if(p)settle(p)},turn:az=>$("needle").setAttribute("transform",`rotate(${az.toFixed(1)} 15 15)`),
   resize:(w,d)=>{const s=(i,v)=>{$(i).value=Math.round(v*2)/2};s("w",w);s("d",d);draw()}});
 if(!gl){$("nogl").hidden=false;for(const i of["views","tools","layers","sunbar","drawn"])$(i).hidden=true}else{face();sun()}
@@ -289,7 +291,7 @@ function pick(slug,saved){
   B.bases??=[...new Set(B.zones.map(z=>z.base))].map(code=>{const options=B.zones.filter(z=>z.base===code);return{...options[0],code,options}});history=saved?.history||[];$("chat").replaceChildren();
   for(let i=0;i<history.length;i+=2){const a=h("div",{class:"a"});$("chat").append(h("div",{class:"q"},history[i].content),a);answer(a,history[i+1].content)}
   $("muni").value=B.slug;toc();
-  $("status").textContent=B.status==="fictional"?"Demo data. Sampleton and its bylaw are made up.":`${B.name} bylaw as of ${day(B.consolidated)}. ${B.status==="verified"?"Confirm with the municipality before relying on it.":"Not yet checked by a planner."}`;
+  $("status").textContent=B.status==="fictional"?`Demo data. ${B.name} is made up.`:`${B.name} bylaw as of ${day(B.consolidated)}. ${B.status==="verified"?"Confirm with the municipality before relying on it.":"Not yet checked by a planner."}`;
   if(!B.zones.length){zone=null;$("status").textContent+=" No zone standards have been entered yet.";return}
   zone=B.zones.find(z=>z.code===saved?.zone)||zonesFor(B.default_zone)[0]||B.zones.find(z=>z.standards.max_density_uph)||B.zones[0];
   $("cover").textContent=B.not_loaded||"";

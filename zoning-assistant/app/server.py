@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BYLAWS = load_all()
 MAX_ROWS = 5000
 
-app = FastAPI(title="Zoning feasibility assistant")
+app = FastAPI(title="Homebase")
 
 Pos = Field(default=None, gt=0, allow_inf_nan=False)
 NonNeg = Field(default=None, ge=0, allow_inf_nan=False)
@@ -105,7 +105,7 @@ def index():
     return FileResponse(ROOT / "static" / "index.html")
 
 
-SCRIPTS = ("engine.js", "surroundings.js", "model.js", "app.js", "vendor/three.min.js")
+SCRIPTS = ("theme.js", "engine.js", "surroundings.js", "model.js", "app.js", "vendor/three.min.js")
 
 
 @app.get("/{name}.js")

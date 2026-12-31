@@ -19,7 +19,7 @@ def has(text, options):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--slug", default="sampleton")
+    ap.add_argument("--slug", default="barrie")
     ap.add_argument("--set", help="question file in evals/, if not the municipality's own")
     ap.add_argument("--ai", action="store_true")
     args = ap.parse_args()

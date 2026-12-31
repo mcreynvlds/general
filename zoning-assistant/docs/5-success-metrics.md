@@ -38,7 +38,7 @@ Pause the affected municipality if any of these happen:
 
 Questions were written by the tool's author, not by users. Search was tuned while looking at the Barrie set, so the 14 questions held back are the fairer test.
 
-| Measure | Barrie, 26 questions | Barrie, 14 held back | Sampleton (fictional), 19 |
+| Measure | Barrie, 26 questions | Barrie, 14 held back | Made-up test bylaw, 19 |
 | --- | --- | --- | --- |
 | Right section in top 5 search results | 21 | 12 | 17 |
 | Right section ranked first | 13 | 4 | 13 |

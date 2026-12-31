@@ -15,16 +15,44 @@ window.Model = (() => {
   const rng = s => () => {s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296};
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+  // Downtown has towers. One that stands between the camera and the lot is drawn as a low footprint, so zooming in
+  // never ends up inside it. Each building carries [x, z, radius, height]; the same sum runs here and on the graphics card.
+  const eye = V(0, 100, 0), at = V(0, 0, -20), span = {value: 30}, LOW = `
+uniform vec3 uEye; uniform vec3 uAt; uniform float uSpan; attribute vec4 plot;
+float lowered(vec4 b) {
+  vec2 d = uAt.xz - uEye.xz; float L = max(length(d), 1.); vec2 u = d / L, q = b.xy - uEye.xz;
+  float along = dot(q, u), t = clamp(along / L, 0., 1.), wide = mix(.08 * L + 4., uSpan, t);
+  float across = 1. - smoothstep(wide + b.z * .5, wide + b.z + 3., abs(dot(q, vec2(-u.y, u.x))));
+  float before = 1. - smoothstep(L - uSpan - b.z * .6 - 6., L - uSpan * .7, along);
+  float sight = uEye.y * (1. - clamp(along / max(L - uSpan * .5, 1.), 0., 1.));
+  return across * before * smoothstep(-2., 3., b.w - sight);
+}
+`;
+  const step = (a, b, x) => {const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)};
+  function lowered([x, z, r, h]) {
+    const L = Math.max(1, Math.hypot(at.x - eye.x, at.z - eye.z)), ux = (at.x - eye.x) / L, uz = (at.z - eye.z) / L, qx = x - eye.x, qz = z - eye.z, S = span.value;
+    const along = qx * ux + qz * uz, t = Math.min(1, Math.max(0, along / L)), wide = (.08 * L + 4) * (1 - t) + S * t, sight = eye.y * (1 - Math.min(1, Math.max(0, along / Math.max(L - S * .5, 1))));
+    return (1 - step(wide + r * .5, wide + r + 3, Math.abs(qz * ux - qx * uz))) * (1 - step(L - S - r * .6 - 6, L - S * .7, along)) * step(-2, 3, h - sight);
+  }
+  function lowers(m) {
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, {uEye: {value: eye}, uAt: {value: at}, uSpan: span});
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>" + LOW).replace("#include <project_vertex>",
+        "float keep = mix(1., .5 / max(plot.w, .5), lowered(plot)); vec4 mvPosition = modelViewMatrix * vec4(transformed.x, transformed.y * keep, transformed.z, 1.); gl_Position = projectionMatrix * mvPosition;");
+    };
+    m.customProgramCacheKey = () => "lowers"; return m;
+  }
+
   // Collects flat-shaded faces and the edge lines architects draw over them.
   class Mesher {
-    constructor() {this.p = []; this.n = []; this.c = []; this.l = []; this.cache = {}}
+    constructor() {this.p = []; this.n = []; this.c = []; this.l = []; this.cache = {}; this.plot = null; this.pp = []; this.lp = []}
     col(hex) {return this.cache[hex] ??= new T.Color(hex)}
     face(pts, hex, shade) {
       const [a, b, c] = pts, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
       const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = Math.hypot(...n) || 1, k = this.col(hex);
-      for (const i of pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) {const s = shade ? shade[i] : 1; this.p.push(...pts[i]); this.n.push(n[0] / m, n[1] / m, n[2] / m); this.c.push(k.r * s, k.g * s, k.b * s)}
+      for (const i of pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) {const s = shade ? shade[i] : 1; this.p.push(...pts[i]); this.n.push(n[0] / m, n[1] / m, n[2] / m); this.c.push(k.r * s, k.g * s, k.b * s); if (this.plot) this.pp.push(...this.plot)}
     }
-    line(...pts) {for (let i = 1; i < pts.length; i++) this.l.push(...pts[i - 1], ...pts[i])}
+    line(...pts) {for (let i = 1; i < pts.length; i++) {this.l.push(...pts[i - 1], ...pts[i]); if (this.plot) this.lp.push(...this.plot, ...this.plot)}}
     // Walls darken slightly towards the ground, which reads as soft contact shadow.
     box(x0, y0, z0, x1, y1, z1, hex, {edges = true, ao = 1, top = hex} = {}) {
       const s = [ao, ao, 1, 1];
@@ -67,14 +95,18 @@ window.Model = (() => {
         for (let k = 0; k < 8; k++) {const s = k * Math.PI / 4, t = s + Math.PI / 4; this.face([[b[0], y, b[1]], [b[0] + Math.sin(s) * r, y, b[1] + Math.cos(s) * r], [b[0] + Math.sin(t) * r, y, b[1] + Math.cos(t) * r]], hex)}
       });
     }
-    into(group, {cast = true, receive = true, edge = P.edge, opacity = .75, mat} = {}) {
+    // Flat ground is painted in the order it was added, first of all, without a depth test: layers a few centimetres
+    // apart would otherwise flicker through each other. "under" is that paint order.
+    into(group, {cast = true, receive = true, edge = P.edge, opacity = .75, mat, under = 0} = {}) {
       if (this.p.length) {
         const g = new T.BufferGeometry();
         for (const [k, a] of [["position", this.p], ["normal", this.n], ["color", this.c]]) g.setAttribute(k, new T.Float32BufferAttribute(a, 3));
-        const m = new T.Mesh(g, mat || new T.MeshLambertMaterial({vertexColors: true, side: T.DoubleSide, shadowSide: T.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1}));
+        const m = new T.Mesh(g, mat || new T.MeshLambertMaterial({vertexColors: true, side: T.DoubleSide, shadowSide: T.FrontSide, polygonOffset: !under, polygonOffsetFactor: 1, polygonOffsetUnits: 1, depthTest: !under, depthWrite: !under}));
+        if (under) m.renderOrder = under - 100;
+        if (this.pp.length) {g.setAttribute("plot", new T.Float32BufferAttribute(this.pp, 4)); lowers(m.material)}
         m.castShadow = cast; m.receiveShadow = receive; group.add(m);
       }
-      if (this.l.length) group.add(lines(this.l, edge, {opacity}));
+      if (this.l.length) {const l = lines(this.l, edge, {opacity}); if (this.lp.length) {l.geometry.setAttribute("plot", new T.Float32BufferAttribute(this.lp, 4)); lowers(l.material)} group.add(l)}
       return this;
     }
   }
@@ -135,7 +167,7 @@ window.Model = (() => {
       for (let x = -200, i = 0; x < 200; x += 10.5, i++) {const j = (i * 37 % 10) / 10; if (skip.some(([a, b]) => x > a - 3 && x < b + 3)) continue; if (Math.abs(x) > half + 1.5) t.push([x, 1.5, 1.55 + j * .5]); ts.push([x + 4, 11.8, 1.5 + j * .5]); t.push([x + 2, zb - 1.3, 1.6 + j * .4])}
       for (const [x, z] of [[-half - 21, 3.7], [-half - 33, 3.7], [half + 17, 3.7], [half + 38, 9.3], [-half - 9, 9.3], [half * .3 + 2, 9.3]]) car(z > 6 ? S : M, x, z, true, P.car);
     }
-    G.into(g, {cast: false}); M.into(g); S.into(s); planted(g, t); planted(s, ts);
+    G.into(g, {cast: false, under: 1}); M.into(g); S.into(s); planted(g, t); planted(s, ts);
   }
 
   // Real streets, water and buildings, turned so the lot faces its street. Kept until something in it changes.
@@ -152,10 +184,13 @@ window.Model = (() => {
       for (const x of map.streets) if (!x.minor) G.ribbon(at(x.pts), x.w + 5, .045, P.walk);
       for (const x of map.streets) G.ribbon(at(x.pts), x.w, x.minor ? .055 : .075, x.minor ? P.pave : P.road);
       if (show.context) {
-        map.buildings.forEach((b, i) => {if (!off.has(i)) (f(b.at)[1] > place.off ? S : M).block(all(b.rings), b.h, P.block, P.roof)});
+        map.buildings.forEach((b, i) => {
+          if (off.has(i)) return; const c = f(b.at), X = c[1] > place.off ? S : M, rings = all(b.rings);
+          X.plot = [...c, Math.max(...rings[0].map(p => Math.hypot(p[0] - c[0], p[1] - c[1]))), b.h]; X.block(rings, b.h, P.block, P.roof);
+        });
         planted(g, map.trees.map((p, i) => [...f(p), 2.2 + i % 3 * .4]).filter(([x, z]) => Math.abs(x) > 45 || z > 2 || z < -105));
       }
-      G.into(g, {cast: false}); M.into(g); S.into(s); kept = {key, g, s};
+      G.into(g, {cast: false, under: 1}); M.into(g); S.into(s); kept = {key, g, s};
     }
     root.add(kept.g); south.add(kept.s);
   }
@@ -209,7 +244,7 @@ window.Model = (() => {
   }
 
   let tags = [];
-  function label(x, y, z, text, cls = "") {const e = document.createElement("span"); e.className = "tag3 " + cls; e.textContent = text; layer.append(e); tags.push({e, p: V(x, y, z)})}
+  function label(x, y, z, text, cls = "") {const e = document.createElement("span"); e.className = "tag3 off " + cls; e.textContent = text; layer.append(e); tags.push({e, p: V(x, y, z)})}
   function clear() {
     tags.forEach(t => t.e.remove()); tags = []; if (kept) {kept.g.removeFromParent(); kept.s.removeFromParent()}
     for (const o of [root, south]) if (o) {scene.remove(o); drop(o)}
@@ -217,23 +252,23 @@ window.Model = (() => {
   }
 
   function site(s) {
-    const g = root, {w, d, fs, rs, ss, ss2} = s, L = new Mesher(), t = [], b = s.b, right = w / 2;
+    const g = root, {w, d, fs, rs, ss, ss2} = s, L = new Mesher(), F = new Mesher(), t = [], b = s.b, right = w / 2;
     const curb = s.real ? s.real.place.curb : 2.6;
-    if (s.real) real(s.real); else if (s.wait) {const G = new Mesher(); G.flat(-320, -320, 320, 320, 0, P.ground); G.into(g, {cast: false})} else district(root, south, w / 2, Math.max(d, 34));
-    L.flat(-w / 2, -d, w / 2, 0, .1, P.lawn);
+    if (s.real) real(s.real); else if (s.wait) {const G = new Mesher(); G.flat(-320, -320, 320, 320, 0, P.ground); G.into(g, {cast: false, under: 1})} else district(root, south, w / 2, Math.max(d, 34));
+    F.flat(-w / 2, -d, w / 2, 0, .1, P.lawn);
     let drawn = 0, back = -d + .8;
     const stop = b ? b.z0 - 1 : -fs;
     if (s.cars) {
       const cols = Math.floor((w - 1.6) / 2.7), pads = []; let rows = 0;
       while (cols > 0 && drawn < s.cars && back + 5.5 <= stop) {for (let i = 0; i < cols && drawn < s.cars; i++, drawn++) pads.push([-w / 2 + .8 + i * 2.7, back]); rows++; back += rows % 2 ? 11.5 : 5.5}
       if (pads.length) {
-        const end = Math.min(stop + .4, pads.at(-1)[1] + (rows % 2 ? 11.2 : 5.7)); L.flat(-w / 2 + .5, -d + .5, w / 2 - .5, end, .14, P.pave);
-        if (b && right - b.x1 >= 2.6) L.flat(Math.max(b.x1 + .3, right - 3.6), end, right - .25, curb, .135, P.pave); else if (!b) L.flat(right - 4, end, right - .5, curb, .135, P.pave);
+        const end = Math.min(stop + .4, pads.at(-1)[1] + (rows % 2 ? 11.2 : 5.7)); F.flat(-w / 2 + .5, -d + .5, w / 2 - .5, end, .14, P.pave);
+        if (b && right - b.x1 >= 2.6) F.flat(Math.max(b.x1 + .3, right - 3.6), end, right - .25, curb, .135, P.pave); else if (!b) F.flat(right - 4, end, right - .5, curb, .135, P.pave);
         for (const [x, z] of pads) L.line([x, .17, z], [x, .17, z + 5.4]); const [x, z] = pads.at(-1); L.line([x + 2.7, .17, z], [x + 2.7, .17, z + 5.4]);
         pads.forEach(([x, z], i) => i * 7 % 5 < 3 && car(L, x + 1.35, z + 2.75, false));
       }
     }
-    L.into(g, {edge: P.line, opacity: .9});
+    F.into(g, {cast: false, under: 2}); L.into(g, {edge: P.line, opacity: .9});
     if (!drawn && d - (b ? fs + b.z1 - b.z0 : 0) > 8) t.push([-w * .3, -d + 3.4, 2.3], [w * .28, -d + 4.2, 2.7], [0, -d + 2.8, 1.8]);
     if (fs >= 3.5) {t.push([-w / 2 + 1.9, -1.9, 1.35]); if (w > 20 && !drawn) t.push([w / 2 - 2, -1.9, 1.45])}
     planted(g, t); people(g, [[-w * .22, 1.2], [-w * .22 + .7, 1.35], [w / 2 + 7, 1.1], [-w / 2 - 12, 1.4], ...s.real ? [] : [[w * .2, 11.6]]]);
@@ -269,7 +304,7 @@ window.Model = (() => {
       if (h0 > 0) {M.box(bx, 0, c, bx + l.bw, h0, e, P.block, {ao: .84, top: P.roof}); for (let k = 3; k < h0 - .4; k += 3) M.line([bx, k, c], [bx + l.bw, k, c], [bx + l.bw, k, e], [bx, k, e], [bx, k, c])}
       if (h1 - h0 > .05) {A.box(bx, h0, c, bx + l.bw, h1, e, l.h1 > l.h0 ? P.accent : P.bad); label(bx + l.bw / 2, h1 + 2, (c + e) / 2, l.delta, l.h1 > l.h0 ? "add" : "cut")}
     }));
-    F.into(g, {cast: false, edge: P.line, opacity: .9}); M.into(g); A.into(g, {edge: P.ink, opacity: .5});
+    F.into(g, {cast: false, edge: P.line, opacity: .9, under: 2}); M.into(g); A.into(g, {edge: P.ink, opacity: .5});
     const top = Math.max(6, ...s.lots.map(l => Math.max(l.h0, l.h1))), ds = i => Math.max(0, ...sides[i].map(([l]) => l.d));
     return {r: Math.max(46, half * .8 + 14), t: [0, 5, 4], box: [-half, 0, -ds(0), half, top, 13 + ds(1)]};
   }
@@ -300,32 +335,39 @@ window.Model = (() => {
     }
     goal.r = D * half * zoom;
   }
-  function place() {
+  // Returns whether any label is still sliding into position.
+  function place(k = 1, moving = false) {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     const a = cur.az * Math.PI / 180, e = cur.el * Math.PI / 180, half = Math.tan(cur.fov * Math.PI / 360), D = cur.r / half, t = V(cur.x, cur.y, cur.z);
-    cam.aspect = w / h; cam.fov = cur.fov; const wide = !!data?.real; cam.near = Math.max(1, D - (wide ? 900 : 420)); cam.far = D + (wide ? 1700 : 700);
+    cam.aspect = w / h; cam.fov = cur.fov; const wide = !!data?.real; cam.near = Math.max(1, D * .15, D - (wide ? 900 : 420)); cam.far = D + (wide ? 1700 : 700);
     cam.position.set(t.x + Math.sin(a) * Math.cos(e) * D, t.y + Math.sin(e) * D, t.z + Math.cos(a) * Math.cos(e) * D);
-    cam.up.set(e > 1.5 ? -Math.sin(a) : 0, e > 1.5 ? 0 : 1, e > 1.5 ? -Math.cos(a) : 0); cam.lookAt(t); cam.setViewOffset(w, h, 0, (safe[1] - safe[0]) / 2, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.up.set(e > 1.5 ? -Math.sin(a) : 0, e > 1.5 ? 0 : 1, e > 1.5 ? -Math.cos(a) : 0); cam.lookAt(t); cam.setViewOffset(w, h, 0, (safe[1] - safe[0]) / 2, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); eye.copy(cam.position); at.set(cur.x, 0, cur.z); span.value = Math.max(12, Math.hypot(frame.box[3] - frame.box[0], frame.box[5] - frame.box[2]) / 2);
     scene.fog.near = D + cur.r * (wide ? 2 : .7); scene.fog.far = D + Math.max(wide ? 650 : 150, cur.r * (wide ? 6 : 3.1));
     if (south) {const see = !(cur.el < 17 && Math.cos(a) > .2); if (south.visible !== see) {south.visible = see; renderer.shadowMap.needsUpdate = true}}
-    const at = p => {const q = p.clone().project(cam); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h, q.z < 1]};
-    // Labels keep clear of the controls and each other; one with no free spot nearby is left out.
-    const used = [...floats];
+    const on = p => {const q = p.clone().project(cam); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h, q.z < 1]};
+    // Labels keep clear of the controls and each other; one with no free spot nearby is left out. While the camera
+    // moves, a label keeps the spot it has for as long as that is free, and slides to a better one once it stops.
+    const used = [...floats]; let sliding = false;
     for (const g of tags) {
-      const {e: el, p} = g, [px, py, ok] = at(p); el.hidden = !ok || px < -40 || px > w + 40 || py < -40 || py > h + 40; if (el.hidden) continue;
-      g.w ??= el.offsetWidth; if (!g.w) continue; g.h ??= el.offsetHeight; const bw = g.w / 2 + 3, bh = g.h / 2 + 2, x = clamp(px, bw + 5, w - bw - 5);
-      let y = null; for (const s of [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6]) {const v = py + s * 12; if (v > bh + 4 && v < h - bh - 4 && !used.some(u => Math.abs(u[0] - x) < u[2] + bw && Math.abs(u[1] - v) < u[3] + bh)) {y = v; break}}
-      if (y === null) {el.hidden = true; continue}
-      used.push([x, y, bw, bh]); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+      const {e: el, p} = g, [px, py, ok] = on(p), off = v => {if (g.off !== v) {g.off = v; el.classList.toggle("off", v)}};
+      if (!ok || px < -40 || px > w + 40 || py < -40 || py > h + 40) {off(true); g.s = null; continue}
+      g.w ??= el.offsetWidth; if (!g.w) {g.w = null; continue} g.h ??= el.offsetHeight; const bw = g.w / 2 + 3, bh = g.h / 2 + 2, x = clamp(px, bw + 5, w - bw - 5);
+      const free = s => {const v = py + s * 12; return v > bh + 4 && v < h - bh - 4 && !used.some(u => Math.abs(u[0] - x) < u[2] + bw && Math.abs(u[1] - v) < u[3] + bh)};
+      const stay = moving && g.s != null, spots = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6], s = (stay ? spots.sort((a, b) => Math.abs(a - g.s) - Math.abs(b - g.s)) : spots).find(free);
+      if (s === undefined) {off(true); g.s = null; continue}
+      if (g.s == null || g.dy === undefined) g.dy = s * 12; g.s = s; off(false);
+      const left = s * 12 - g.dy; if (Math.abs(left) > .4) {g.dy += left * k; sliding = true} else g.dy = s * 12;
+      used.push([x, py + s * 12, bw, bh]); el.style.transform = `translate(${x.toFixed(1)}px,${(py + g.dy).toFixed(1)}px) translate(-50%,-50%)`;
     }
-    if (data?.kind === "site") {const [x, y] = at(V(data.w / 2, .2, -data.d)); handle.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`}
+    if (data?.kind === "site") {const [x, y] = on(V(data.w / 2, .2, -data.d)); handle.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`}
     const [nx, nz] = data?.real?.place.dir || [0, -1]; hooks.turn?.(Math.atan2(nx * Math.cos(a) - nz * Math.sin(a), -nx * Math.sin(a) - nz * Math.cos(a)) * 180 / Math.PI);
+    return sliding;
   }
   function tick(now) {
     raf = 0; const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; let moving = false;
     const k = still.matches ? 1 : 1 - Math.exp(-dt * 8);
     for (const q in goal) {const v = goal[q] - cur[q]; if (Math.abs(v) > .004) {cur[q] += v * k; moving = true} else cur[q] = goal[q]}
-    place(); renderer.render(scene, cam); if (moving) wake();
+    const sliding = place(k, moving); renderer.render(scene, cam); if (moving || sliding) wake();
   }
   function wake() {if (!raf && renderer) raf = requestAnimationFrame(tick)}
 
@@ -352,26 +394,35 @@ window.Model = (() => {
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(hemi, sun, sun.target);
     new ResizeObserver(() => {if (host.clientWidth && host.clientHeight) {renderer.setSize(host.clientWidth, host.clientHeight, false); measure(); if (data && !frozen) {aim(); Object.assign(cur, goal)} place(); renderer.render(scene, cam)}}).observe(host);
     new MutationObserver(theme).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]}); matchMedia("(prefers-color-scheme:dark)").addEventListener("change", theme);
-    // Drag to orbit, two fingers or buttons to zoom.
-    const fingers = new Map(); let gap = 0, tap = null;
-    c.addEventListener("pointerdown", e => {fingers.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); gap = 0; tap = fingers.size === 1 ? [e.clientX, e.clientY, e.timeStamp] : null});
+    // Drag to orbit. Pinch, wheel or buttons to zoom.
+    const fingers = new Map(); let tap = null;
+    c.addEventListener("pointerdown", e => {fingers.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); tap = fingers.size === 1 ? [e.clientX, e.clientY, e.timeStamp] : null});
     c.addEventListener("pointermove", e => {
-      const p = fingers.get(e.pointerId); if (!p) return; if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 6) tap = null; if (tap) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]);
-      if (fingers.size === 2) {const [a, b] = [...fingers.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) api.zoom(gap / n); gap = n; return}
+      const p = fingers.get(e.pointerId); if (!p) return; if (fingers.size > 1 || gap) return; if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 6) tap = null; if (tap) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]);
       if (view !== "3d") {view = "3d"; if (goal.el > 80) goal.el = 60; aim(); hooks.view?.("3d")}
       goal.az -= dx * .32; goal.el = clamp(goal.el + (e.pointerType === "touch" ? 0 : dy * .25), 10, 80); cur.az = goal.az; cur.el = still.matches ? goal.el : cur.el; wake();
     });
     for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {
-      fingers.delete(e.pointerId); gap = 0; const up = tap; tap = null;
+      fingers.delete(e.pointerId); const up = tap; tap = null;
       if (t === "pointerup" && up && e.timeStamp - up[2] < 500 && data?.real && hooks.move) point(e);
     });
+    // Two fingers belong to the model alone. Without this the page scrolls under a pinch and cuts it short.
+    let gap = 0; const apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    c.addEventListener("touchstart", e => {if (e.touches.length === 2) {gap = apart(e); tap = null; if (e.cancelable) e.preventDefault()}}, {passive: false});
+    c.addEventListener("touchmove", e => {if (e.touches.length !== 2 || !gap) return; if (e.cancelable) e.preventDefault(); const n = apart(e); if (n > 10) {api.zoom(gap / n); gap = n}}, {passive: false});
+    for (const t of ["touchend", "touchcancel"]) c.addEventListener(t, e => {if (!e.touches.length) gap = 0; else if (e.touches.length === 1 && gap) gap = -1});
+    // Safari reports a trackpad pinch as its own gesture, and would zoom the whole page.
+    let scale = 1; c.addEventListener("gesturestart", e => {e.preventDefault(); scale = e.scale});
+    c.addEventListener("gesturechange", e => {e.preventDefault(); if (!gap && e.scale > 0) {api.zoom(scale / e.scale); scale = e.scale}});
     // A click or tap on the real map says where the lot should go.
     function point(e) {
       const b = host.getBoundingClientRect(), {o, dir} = data.real.place; ray.setFromCamera(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam);
-      const on = ray.intersectObjects([kept.g, kept.s].filter(g => g.parent?.visible), true).find(x => x.object.isMesh), {x, z} = on?.point || {}; if (x === undefined || Math.abs(x) < data.w / 2 && z < 0 && z > -data.d) return;
+      const on = ray.intersectObjects([kept.g, kept.s].filter(g => g.parent?.visible), true).find(x => x.object.isMesh && !(x.object.geometry.attributes.plot && lowered(new T.Vector4().fromBufferAttribute(x.object.geometry.attributes.plot, x.face.a).toArray()) > .5)), {x, z} = on?.point || {}; if (x === undefined || Math.abs(x) < data.w / 2 && z < 0 && z > -data.d) return;
       hooks.move([o[0] - dir[1] * x + dir[0] * z, o[1] + dir[0] * x + dir[1] * z]);
     }
-    c.addEventListener("wheel", e => {if (!e.ctrlKey && !hooks.wheel()) return; e.preventDefault(); api.zoom(Math.exp(e.deltaY * .0012))}, {passive: false});
+    c.addEventListener("wheel", e => {if (!e.ctrlKey && !hooks.wheel()) return; e.preventDefault();
+      // Browsers report lines or pixels, and a trackpad pinch as a wheel with Ctrl held and small steps.
+      const by = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), -160, 160); api.zoom(Math.exp(by * (e.ctrlKey && Math.abs(by) < 50 ? .01 : .0014)))}, {passive: false});
     // The square grip on the rear corner of the lot resizes it.
     const ray = new T.Raycaster(), floor = new T.Plane(V(0, 1, 0), 0), hit = V(0, 0, 0); let id = null;
     handle.addEventListener("pointerdown", e => {id = e.pointerId; frozen = true; handle.setPointerCapture(id); e.preventDefault()});

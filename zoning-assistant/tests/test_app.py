@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import anthropic
 import httpx2
@@ -9,7 +10,10 @@ from app import assistant, server
 from app.ingest import split_sections
 from app.store import Bylaw, DatasetError, load, load_all
 
-B = load("sampleton")
+FIXTURES = Path(__file__).parent / "data"
+# A made-up town with a small bylaw. Kept for tests only: its sums are easy to check by hand.
+B = load("sampleton", FIXTURES)
+server.BYLAWS["sampleton"] = B
 web = TestClient(server.app)
 URL = "/api/sampleton"
 
@@ -17,7 +21,7 @@ URL = "/api/sampleton"
 # --- data -------------------------------------------------------------------
 
 def test_all_datasets_load():
-    assert "sampleton" in load_all()
+    assert list(load_all()) == ["barrie"]
 
 
 def test_sampleton_numbers_match_the_bylaw_text():
@@ -60,7 +64,7 @@ def test_split_sections_skips_contents_and_merges_repeats():
 
 def test_page_and_bylaws():
     page = web.get("/").text
-    assert "Zoning feasibility" in page
+    assert "<h1>Homebase</h1>" in page
     for name in server.SCRIPTS:
         assert f'src="{name}"' in page and web.get(f"/{name}").status_code == 200, name
     assert web.get("/server.js").status_code == 404
