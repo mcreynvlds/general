@@ -395,7 +395,7 @@ float lowered(vec4 b) {
     return alt / q;
   }
   function theme() {
-    const r = document.documentElement.dataset.theme, dark = r ? r === "dark" : matchMedia("(prefers-color-scheme:dark)").matches; P = dark ? DARK : LIGHT;
+    const dark = window.Theme.now() === "dark"; P = dark ? DARK : LIGHT;
     if (!renderer) return; scene.background = new T.Color(P.bg); scene.fog.color.set(P.bg); hemi.color.set(dark ? "#cfd8e6" : "#ffffff"); hemi.groundColor.set(P.low); draw(); sunlight();
   }
 
@@ -407,7 +407,7 @@ float lowered(vec4 b) {
     scene = new T.Scene(); scene.fog = new T.Fog(P.bg, 100, 300); cam = new T.PerspectiveCamera(26, 1, 1, 1000); hemi = new T.HemisphereLight(); sun = new T.DirectionalLight("#fffaf0", 2);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(hemi, sun, sun.target);
     new ResizeObserver(() => {if (host.clientWidth && host.clientHeight) {renderer.setSize(host.clientWidth, host.clientHeight, false); measure(); if (data && !frozen) {aim(); Object.assign(cur, goal)} place(); renderer.render(scene, cam)}}).observe(host);
-    new MutationObserver(theme).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]}); matchMedia("(prefers-color-scheme:dark)").addEventListener("change", theme);
+    window.Theme.watch(theme);
     // Drag to orbit. Pinch, wheel or buttons to zoom.
     const fingers = new Map(); let tap = null;
     c.addEventListener("pointerdown", e => {fingers.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); tap = fingers.size === 1 ? [e.clientX, e.clientY, e.timeStamp] : null});
@@ -443,7 +443,7 @@ float lowered(vec4 b) {
     handle.addEventListener("pointermove", e => {if (e.pointerId !== id) return; const b = host.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam); if (ray.ray.intersectPlane(floor, hit)) hooks.resize(hit.x * 2, -hit.z)});
     for (const t of ["pointerup", "pointercancel"]) handle.addEventListener(t, e => {if (e.pointerId === id) {id = null; frozen = false; draw(); sunlight()}});
     handle.addEventListener("keydown", e => {const k = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; if (k && data) {e.preventDefault(); hooks.resize(data.w + k[0], data.d + k[1])}});
-    theme(); return true;
+    return true;
   }
   // Real surroundings are worth seeing, so the camera starts further back.
   const base = () => data?.real && view !== "street" ? 1.5 : 1;
