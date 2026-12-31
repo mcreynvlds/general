@@ -3,12 +3,11 @@
 // The lot sits at x = -w/2..w/2, z = -d..0. Neighbours are generic, or real ones from surroundings.js.
 window.Model = (() => {
   const T = window.THREE, V = (x, y, z) => new T.Vector3(x, y, z);
-  const LIGHT = {bg: "#e6e8ea", ground: "#eceeef", block: "#fbfbfa", roof: "#f3f3f1", road: "#d2d5d9", walk: "#f3f4f4", mark: "#f7f8f8", lawn: "#cdd8bf", park: "#dbe3d0", sand: "#ece4d2", water: "#c2d5e3", pave: "#dcdcd8", line: "#8b9299", edge: "#9aa0a7",
-    clad: "#d8b48b", clad2: "#c9a27a", slab: "#f7f3ec", glass: "#55697d", slate: "#747b83", tree: "#aebd9c", tree2: "#c3cdb6", trunk: "#a39a8d", ink: "#15171a", accent: "#1f3fd4", bad: "#d13a22", car: "#ffffff", sun: 2.45, sky: 1.95, low: "#c9c4bb"};
-  const DARK = {bg: "#17191c", ground: "#212428", block: "#43484f", roof: "#4d525a", road: "#17191c", walk: "#2b2f34", mark: "#4a4f56", lawn: "#3a4735", park: "#29312a", sand: "#3b382f", water: "#1c2f40", pave: "#34373c", line: "#6d747c", edge: "#23262a",
-    clad: "#d2a675", clad2: "#b98d60", slab: "#e5ded2", glass: "#27323f", slate: "#5b636c", tree: "#56664c", tree2: "#495741", trunk: "#5c554c", ink: "#eceef0", accent: "#9db0ff", bad: "#ff7a63", car: "#7d848c", sun: 2.6, sky: 1.25, low: "#3a3a3d"};
+  // A plain white or charcoal city, so the orange building is the one thing with colour.
+  const LIGHT = {bg: "#eeedeb", ground: "#f3f2f0", block: "#ffffff", roof: "#fbfaf9", road: "#e2e0dc", walk: "#f7f6f4", mark: "#fbfbfa", lawn: "#dfe6d3", park: "#e3ead9", sand: "#efe8da", water: "#cfe0ea", pave: "#e6e4e0", line: "#a5a29c", edge: "#b9b6b0", clad: "#ff7434", clad2: "#ec5c1c", slab: "#fff0e6", glass: "#6b2a10", slate: "#c94a12", tree: "#b9cba2", tree2: "#cbd9b8", trunk: "#a39a8d", ink: "#141414", accent: "#ff5a14", bad: "#d13a22", car: "#ffffff", sun: 2.45, sky: 1.95, low: "#c9c6c0"};
+  const DARK = {bg: "#0e0e10", ground: "#19191c", block: "#36363b", roof: "#3e3e44", road: "#101012", walk: "#222226", mark: "#3a3a40", lawn: "#28321f", park: "#20281a", sand: "#2f2b22", water: "#152a38", pave: "#2a2a2e", line: "#66646a", edge: "#1a1a1d", clad: "#ff7434", clad2: "#ec5c1c", slab: "#ffe4d4", glass: "#4a1c0a", slate: "#c94a12", tree: "#56664c", tree2: "#495741", trunk: "#5c554c", ink: "#f5f4f2", accent: "#ff8b57", bad: "#ff7a63", car: "#7d7b80", sun: 2.6, sky: 1.25, low: "#3a3a3d"};
   let P = LIGHT, renderer, scene, cam, sun, hemi, host, layer, hooks, root, south, handle, raf = 0, last = 0, data = null;
-  let safe = [0, 0], floats = [], frozen = false, zoom = 1, frame = {r: 40, t: null, box: [-15, 0, -40, 15, 12, 0]}, view = "3d", light = {day: "sep", hour: 14.5}, show = {envelope: true, context: true};
+  let safe = [0, 0], side = 0, floats = [], frozen = false, zoom = 1, frame = {r: 40, t: null, box: [-15, 0, -40, 15, 12, 0]}, view = "3d", light = {day: "sep", hour: 14.5}, show = {envelope: true, context: true};
   const VIEWS = {"3d": {az: 34, el: 29, fov: 26}, plan: {az: 0, el: 89.9, fov: 6}, street: {az: 0, el: 5, fov: 22}};
   const cur = {az: 48, el: 40, fov: 26, r: 60, x: 0, y: 4, z: -20}, goal = {...cur};
   const still = matchMedia("(prefers-reduced-motion:reduce)");
@@ -323,12 +322,14 @@ float lowered(vec4 b) {
     return {r: Math.max(46, half * .8 + 14), t: [0, 5, 4], box: [-half, 0, -ds(0), half, top, 13 + ds(1)]};
   }
 
+  // Full sharpness up to about 4.5 million pixels, then a little less, so very large windows stay smooth.
+  const sharp = () => renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1, Math.max(1, Math.sqrt(4.5e6 / Math.max(1, host.clientWidth * host.clientHeight)))));
   // Where the overlaid controls sit, so framing and labels can avoid them.
   function measure() {
-    const s = host.getBoundingClientRect(), rs = hooks.floats().map(e => e.getBoundingClientRect()).filter(r => r.width), mid = s.top + s.height / 2;
+    const s = host.getBoundingClientRect(), rs = hooks.floats().map(e => e.getBoundingClientRect()).filter(r => r.width), mid = s.top + s.height / 2; side = hooks.side();
     floats = rs.map(r => [(r.left + r.right) / 2 - s.left, (r.top + r.bottom) / 2 - s.top, r.width / 2 + 2, r.height / 2 + 2]);
     // Large screens frame the lot below the toolbar; on phones only its corners reach up beside it.
-    const small = s.width < 560 || s.height < 340; safe = [small ? 34 : 26 + Math.max(0, ...rs.filter(r => r.bottom < mid).map(r => Math.min(r.bottom - s.top, 60))), (small ? 4 : 12) + Math.max(0, ...rs.filter(r => r.top > mid).map(r => s.bottom - r.top))];
+    const small = s.width < 560 || s.height < 340; safe = [small ? 46 : 26 + Math.max(0, ...rs.filter(r => r.bottom < mid).map(r => Math.min(r.bottom - s.top, 78))), (small ? 4 : 12) + Math.max(0, ...rs.filter(r => r.top > mid).map(r => s.bottom - r.top))];
   }
   function draw() {
     if (!renderer || !data) return;
@@ -341,7 +342,7 @@ float lowered(vec4 b) {
     Object.assign(goal, {fov: v.fov, x: t[0], y: t[1], z: t[2]});
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     // Nearest distance at which every corner of the box lands clear of the controls.
-    const a = goal.az * Math.PI / 180, e = goal.el * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), tv = half * (h - safe[0] - safe[1]) / h, th = half * (w - (w < 560 ? 28 : 56)) / h;
+    const a = goal.az * Math.PI / 180, e = goal.el * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), tv = half * (h - safe[0] - safe[1]) / h, th = half * (w - side - (w < 560 ? 28 : 56)) / h;
     let D = 0;
     for (const x of [x0 - t[0], x1 - t[0]]) for (const y of [y0 - t[1], y1 - t[1]]) for (const z of [z0 - t[2], z1 - t[2]]) {
       const near = x * sa * ce + y * se + z * ca * ce, right = x * ca - z * sa, up = -x * sa * se + y * ce - z * ca * se;
@@ -355,19 +356,20 @@ float lowered(vec4 b) {
     const a = cur.az * Math.PI / 180, e = cur.el * Math.PI / 180, half = Math.tan(cur.fov * Math.PI / 360), D = cur.r / half, t = V(cur.x, cur.y, cur.z);
     cam.aspect = w / h; cam.fov = cur.fov; const wide = !!data?.real; cam.near = Math.max(1, D * .15, D - (wide ? 900 : 420)); cam.far = D + (wide ? 1700 : 700);
     cam.position.set(t.x + Math.sin(a) * Math.cos(e) * D, t.y + Math.sin(e) * D, t.z + Math.cos(a) * Math.cos(e) * D);
-    cam.up.set(e > 1.5 ? -Math.sin(a) : 0, e > 1.5 ? 0 : 1, e > 1.5 ? -Math.cos(a) : 0); cam.lookAt(t); cam.setViewOffset(w, h, 0, (safe[1] - safe[0]) / 2, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); eye.copy(cam.position); at.set(cur.x, 0, cur.z); span.value = Math.max(12, Math.hypot(frame.box[3] - frame.box[0], frame.box[5] - frame.box[2]) / 2);
+    cam.up.set(e > 1.5 ? -Math.sin(a) : 0, e > 1.5 ? 0 : 1, e > 1.5 ? -Math.cos(a) : 0); cam.lookAt(t); cam.setViewOffset(w, h, side / 2, (safe[1] - safe[0]) / 2, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); eye.copy(cam.position); at.set(cur.x, 0, cur.z); span.value = Math.max(12, Math.hypot(frame.box[3] - frame.box[0], frame.box[5] - frame.box[2]) / 2);
     scene.fog.near = D + cur.r * (wide ? 2 : .7); scene.fog.far = D + Math.max(wide ? 650 : 150, cur.r * (wide ? 6 : 3.1));
     if (south) {const see = !(cur.el < 17 && Math.cos(a) > .2); if (south.visible !== see) {south.visible = see; renderer.shadowMap.needsUpdate = true}}
     const on = p => {const q = p.clone().project(cam); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h, q.z < 1]};
     // Labels keep clear of the controls and each other; one with no free spot nearby is left out. While the camera
-    // moves, a label keeps the spot it has for as long as that is free, and slides to a better one once it stops.
-    const used = [...floats]; let sliding = false;
+    // moves, a label holds the spot it has and fades out if something gets in the way, so nothing hops about. Once the
+    // camera stops, every label slides to its best spot.
+    const used = [...floats], edge = w - side; let sliding = false;
     for (const g of tags) {
       const {e: el, p} = g, [px, py, ok] = on(p), off = v => {if (g.off !== v) {g.off = v; el.classList.toggle("off", v)}};
-      if (!ok || px < -40 || px > w + 40 || py < -40 || py > h + 40) {off(true); g.s = null; continue}
-      g.w ??= el.offsetWidth; if (!g.w) {g.w = null; continue} g.h ??= el.offsetHeight; const bw = g.w / 2 + 3, bh = g.h / 2 + 2, x = clamp(px, bw + 5, w - bw - 5);
+      if (!ok || px < -40 || px > edge + 40 || py < -40 || py > h + 40) {off(true); g.s = null; continue}
+      g.w ??= el.offsetWidth; if (!g.w) {g.w = null; continue} g.h ??= el.offsetHeight; const bw = g.w / 2 + 3, bh = g.h / 2 + 2, x = clamp(px, bw + 5, edge - bw - 5);
       const free = s => {const v = py + s * 12; return v > bh + 4 && v < h - bh - 4 && !used.some(u => Math.abs(u[0] - x) < u[2] + bw && Math.abs(u[1] - v) < u[3] + bh)};
-      const stay = moving && g.s != null, spots = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6], s = (stay ? spots.sort((a, b) => Math.abs(a - g.s) - Math.abs(b - g.s)) : spots).find(free);
+      const spots = moving && g.dy !== undefined ? g.s == null ? [0] : [g.s] : [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6], s = spots.find(free);
       if (s === undefined) {off(true); g.s = null; continue}
       if (g.s == null || g.dy === undefined) g.dy = s * 12; g.s = s; off(false);
       const left = s * 12 - g.dy; if (Math.abs(left) > .4) {g.dy += left * k; sliding = true} else g.dy = s * 12;
@@ -402,11 +404,11 @@ float lowered(vec4 b) {
   function init(el, h) {
     host = el; hooks = h; layer = el.querySelector(".labels"); handle = el.querySelector(".grip");
     try {renderer = new T.WebGLRenderer({antialias: true, powerPreference: "high-performance"})} catch {renderer = null; return false}
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFSoftShadowMap;
+     renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFSoftShadowMap;
     const c = renderer.domElement; c.setAttribute("aria-hidden", "true"); el.prepend(c);
-    scene = new T.Scene(); scene.fog = new T.Fog(P.bg, 100, 300); cam = new T.PerspectiveCamera(26, 1, 1, 1000); hemi = new T.HemisphereLight(); sun = new T.DirectionalLight("#fffaf0", 2);
+    scene = new T.Scene(); scene.fog = new T.Fog(P.bg, 100, 300); cam = new T.PerspectiveCamera(26, 1, 1, 1000); hemi = new T.HemisphereLight(); sun = new T.DirectionalLight("#ffffff", 2);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(hemi, sun, sun.target);
-    new ResizeObserver(() => {if (host.clientWidth && host.clientHeight) {renderer.setSize(host.clientWidth, host.clientHeight, false); measure(); if (data && !frozen) {aim(); Object.assign(cur, goal)} place(); renderer.render(scene, cam)}}).observe(host);
+    new ResizeObserver(() => {if (host.clientWidth && host.clientHeight) {sharp(); renderer.setSize(host.clientWidth, host.clientHeight, false); measure(); if (data && !frozen) {aim(); Object.assign(cur, goal)} place(); renderer.render(scene, cam)}}).observe(host);
     window.Theme.watch(theme);
     // Drag to orbit. Pinch, wheel or buttons to zoom.
     const fingers = new Map(); let tap = null;

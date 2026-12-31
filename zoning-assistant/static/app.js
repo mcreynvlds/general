@@ -8,7 +8,7 @@ const h=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Objec
 const swap=(i,...k)=>$(i).replaceChildren(...k.flat().filter(x=>x||x===""));
 const plural=(n,w)=>`${f(n)} ${w}${n===1?"":"s"}`;
 // Land-use colours in the order planners expect: yellow, orange, brown, then red for mixed use.
-const PAL=["#efd670","#e6a55c","#a9714f","#cf6f7c","#b9a5cf","#93b48b","#8fb0c9"];
+const PAL=["#f1dd8e","#d9c3a0","#ac9484","#c3a5cc","#a9b8d6","#a9c39f","#9fbccb"];
 let all=[],B,zone,res,history=[],busy=false,sample=null,mode="site",gl=false;
 const KIND={low:0,medium:1,high:2,mixed:3},color=z=>PAL[KIND[z.kind]??Math.max(0,B.bases.findIndex(b=>b.code===z.base))%PAL.length];
 const lower=t=>/^[A-Z][a-z]/.test(t)?t[0].toLowerCase()+t.slice(1):t;
@@ -115,7 +115,7 @@ function model(){
   const P=map&&place,gone=P?Surroundings.onLot(map,place,g.w,g.d):[];
   const n=Model.set({kind:"site",...g,edge:Zoning.strips(zone,site(),cars),road:val("private_road_m"),real:P?{map,place,gone}:null,wait,maxHText:val("max_height_m")?`${f(g.maxH)} m height limit`:`${plural(res.storeys||0,"storey")} fit`,b,cars:Math.min(cars,400),wText:`${f(g.w)} m`,dText:`${f(g.d)} m`,text:c?`${p.units?plural(p.units,"home")+", ":""}${plural(b?.st??0,"storey")}`:plural(res.max_units||0,"home")});
   $("credit").textContent=P?map.credit:"";$("drawn").classList.toggle("map",!!(P&&map.credit));
-  $("fit").textContent=(!b?c?"Enter a footprint and a height or storeys to see the building. ":"No building fits these rules. ":"")+(n<cars?`${n} of ${cars} parking spaces fit behind the building as drawn. `:"")+"Illustrative massing at true scale. ";
+  $("fit").textContent=(!b?c?"Enter a footprint and a height or storeys to see the building. ":"No building fits these rules. ":"")+(n<cars?`${n} of ${cars} parking spaces fit behind the building as drawn. `:"")+"Illustrative building. ";
   $("mapnote").textContent=!P?wait?"Loading the map…":map?"":"A made-up street, drawn at true scale.":`Real buildings and streets. ${gone.length?`${gone.length===1?"One building stands":gone.length+" buildings stand"} on this spot and ${gone.length===1?"is":"are"} left out of the view. `:""}${map.guessed?`${f(map.guessed)} of ${f(map.buildings.length)} buildings have no height on record and are drawn 6 m tall. `:""}${B.exceptions&&map!==ownMap?"The tool doesn't have the City's zoning map, so the zone is the one you pick above, not the one that applies here. ":""}Click or tap a street in the model to move the lot.`;
 }
 
@@ -313,8 +313,10 @@ const halt=()=>{cancelAnimationFrame(playing);playing=0;face()};
 $("play").onclick=()=>{if(playing)return halt();let t=+$("hour").value>=19?6:+$("hour").value,last=performance.now();const step=now=>{t+=(now-last)/1000*1.6;last=now;if(t>=20){$("hour").value=20;sun();return halt()}$("hour").value=t;sun();playing=requestAnimationFrame(step)};playing=requestAnimationFrame(step);face()};
 $("hour").oninput=()=>{if(playing)halt();sun()};$("season").onchange=sun;
 wide.addEventListener("change",()=>{seat();model()});
+// The controls change width when the typeface arrives, and the model's labels keep clear of them.
+document.fonts?.ready.then(()=>{if(res)model()});
 Theme.watch(t=>{const to=t==="dark"?"light":"dark";for(const a of["aria-label","title"])$("theme").setAttribute(a,`Switch to ${to} mode`)});$("theme").onclick=Theme.toggle;
-gl=!!self.THREE&&Model.init($("stage"),{wheel:()=>wide.matches,floats:()=>["views","tools","layers","sunbar","drawn"].map($),view:v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v))},move:at=>{const p=Surroundings.nearest(map,at);if(p)settle(p)},turn:az=>$("needle").setAttribute("transform",`rotate(${az.toFixed(1)} 15 15)`),
+gl=!!self.THREE&&Model.init($("stage"),{wheel:()=>wide.matches,side:()=>wide.matches?innerWidth-document.querySelector("main").getBoundingClientRect().left:0,floats:()=>[...["views","tools","layers","sunbar","drawn"].map($),...document.querySelectorAll(wide.matches?"header>*":".id,#theme")],view:v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v))},move:at=>{const p=Surroundings.nearest(map,at);if(p)settle(p)},turn:az=>$("needle").setAttribute("transform",`rotate(${az.toFixed(1)} 15 15)`),
   resize:(w,d)=>{const s=(i,v)=>{$(i).value=Math.round(v*2)/2};s("w",w);s("d",d);draw()}});
 if(!gl){$("nogl").hidden=false;for(const i of["views","tools","layers","sunbar","drawn"])$(i).hidden=true}else{face();sun()}
 
@@ -324,8 +326,9 @@ function pick(slug,saved){
   B.bases??=[...new Set(B.zones.map(z=>z.base))].map(code=>{const options=B.zones.filter(z=>z.base===code);return{...options[0],code,options}});history=saved?.history||[];$("chat").replaceChildren();
   for(let i=0;i<history.length;i+=2){const a=h("div",{class:"a"});$("chat").append(h("div",{class:"q"},history[i].content),a);answer(a,history[i+1].content)}
   $("muni").value=B.slug;toc();
-  $("status").textContent=B.status==="fictional"?`Demo data. ${B.name} is made up.`:`${B.name} bylaw as of ${day(B.consolidated)}. ${B.status==="verified"?"Confirm with the municipality before relying on it.":"Not yet checked by a planner."}`;
-  if(!B.zones.length){zone=null;$("status").textContent+=" No zone standards have been entered yet.";return}
+  const checked=B.status==="verified"?"Confirm with the municipality before relying on it.":"Not yet checked by a planner.";
+  $("asof").textContent=`${B.name} bylaw text as of ${day(B.consolidated)}.`;
+  const tell=t=>{for(const e of document.querySelectorAll("#status,.stat"))e.textContent=t};const none=!B.zones.length;tell(B.status==="fictional"?`Demo data. ${B.name} is made up.`:`${B.name} bylaw. ${none?"No zone standards entered yet.":checked}`);if(none){zone=null;return}
   zone=B.zones.find(z=>z.code===saved?.zone)||zonesFor(B.default_zone)[0]||B.zones.find(z=>z.standards.max_density_uph)||B.zones[0];
   $("cover").textContent=B.not_loaded||"";
   $("pz").replaceChildren(...B.zones.map(z=>h("option",{value:z.code},z.form?z.label:`${z.code} ${z.name}`)));$("pz").value=zone.code;
