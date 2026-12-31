@@ -11,8 +11,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import assistant
-from .engine import STANDARDS, Assumptions, Proposal, Site, check_proposal, compare_zones, feasibility, with_change
-from .store import Bylaw, load_all
+from .engine import STANDARDS, Assumptions, Proposal, Site, amend, best, check_proposal, compare_zones, feasibility, with_change
+from .store import DATA_DIR, Bylaw, load_all
 
 ROOT = Path(__file__).resolve().parent.parent
 BYLAWS = load_all()
@@ -105,7 +105,7 @@ def index():
     return FileResponse(ROOT / "static" / "index.html")
 
 
-SCRIPTS = ("engine.js", "model.js", "app.js", "vendor/three.min.js")
+SCRIPTS = ("engine.js", "surroundings.js", "model.js", "app.js", "vendor/three.min.js")
 
 
 @app.get("/{name}.js")
@@ -117,9 +117,20 @@ def script(request: Request):
     return FileResponse(ROOT / "static" / name, media_type="text/javascript")
 
 
+# Real buildings and streets for the 3D view, where someone has added them. See app/fetch_map.py.
+MAPS = {s: p for s in BYLAWS if (p := DATA_DIR / s / "surroundings.json").exists()}
+
+
+@app.get("/{slug}-map.json")
+def map_json(slug: str):
+    if slug not in MAPS:
+        raise HTTPException(404)
+    return FileResponse(MAPS[slug], media_type="application/json")
+
+
 def page_data() -> list[dict]:
     """Everything the page needs. app/export.py writes the same thing to a file."""
-    return [{"slug": s, **b.meta, "sections": b.sections, "standards": STANDARDS, "zones": list(b.zones.values())}
+    return [{"slug": s, **b.meta, **({"surroundings": f"{s}-map.json"} if s in MAPS else {}), "sections": b.sections, "standards": STANDARDS, "zones": list(b.zones.values())}
             for s, b in BYLAWS.items()]
 
 
@@ -169,10 +180,11 @@ def api_portfolio(slug: str, body: PortfolioIn):
     if missing := {"id", "zone", "lot_area_m2"} - set(reader.fieldnames or []):
         raise HTTPException(422, f"CSV is missing columns: {', '.join(sorted(missing))}")
     a = Assumptions(**body.assumptions.model_dump())
-    changed = None
+    policy = None
     if body.policy:
         try:
-            changed = with_change(zone_or_404(b, body.policy.zone), body.policy.standard, body.policy.value)
+            policy = (zone_or_404(b, body.policy.zone), body.policy.standard, body.policy.value)
+            with_change(*policy)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
 
@@ -191,16 +203,18 @@ def api_portfolio(slug: str, body: PortfolioIn):
             existing = num(row, "existing_units")
             if existing is not None and not (existing >= 0 and existing == int(existing)):
                 raise ValueError("existing_units must be a whole number")
-            zone = b.zone(row["zone"] or "")
+            options = b.options(row["zone"] or "")
             site = Site(area, num(row, "frontage_m"), num(row, "depth_m"))
-            f = feasibility(zone, site, a)
-            after = feasibility(changed, site, a) if changed and changed["code"] == zone["code"] else f
+            f = best(options, site, a)
+            after = f
+            if policy:
+                after = best(amend(options, *policy), site, a)
         except (ValueError, KeyError, OverflowError) as e:
             errors.append({"line": line, "id": row.get("id"), "error": str(e.args[0])})
             continue
         cap = f["max_units"]
         rows.append({
-            "id": row["id"], "zone": f["zone"], "max_units": cap, "binding": f["binding"],
+            "id": row["id"], "zone": f["zone"], "base": options[0]["base"], "max_units": cap, "binding": f["binding"],
             "lot_conforms": f["lot_conforms"], "existing_units": None if existing is None else int(existing),
             "additional": None if cap is None or existing is None else max(0, cap - int(existing)),
             "max_units_after": after["max_units"], "binding_after": after["binding"],
@@ -217,12 +231,12 @@ def api_portfolio(slug: str, body: PortfolioIn):
         "lots_without_existing_units": sum(r["existing_units"] is None for r in rows),
         "lots_not_conforming": sum(r["lot_conforms"] is False for r in rows),
         "binding_counts": dict(sorted(binding.items(), key=lambda kv: -kv[1])),
-        "policy": None if not changed else {
+        "policy": None if not policy else {
             "total_after": sum(r["max_units_after"] or 0 for r in rows),
             "change": sum(r["max_units_after"] or 0 for r in rows) - before,
             "lots_affected": sum(r["max_units_after"] != r["max_units"] for r in rows),
             # Lots in the zone where another rule stops the change from adding units.
-            "lots_unmoved_in_zone": sum(r["zone"] == changed["code"] and r["max_units_after"] == r["max_units"] for r in rows),
+            "lots_unmoved_in_zone": sum(r["base"] == policy[0]["base"] and r["max_units_after"] == r["max_units"] for r in rows),
         },
     }
 

@@ -65,6 +65,7 @@ STANDARDS = {
     "max_units_per_lot": "Maximum units per lot",
     "max_density_uph": "Maximum density (units/ha)",
     "min_lot_area_per_unit_m2": "Minimum lot area per unit (m²)",
+    "min_frontage_per_unit_m": "Minimum lot frontage per unit (m)",
     "max_fsi": "Maximum floor space index",
     "max_lot_coverage": "Maximum lot coverage",
     "max_height_m": "Maximum height (m)",
@@ -74,9 +75,13 @@ STANDARDS = {
     "front_setback_m": "Front yard setback (m)",
     "rear_setback_m": "Rear yard setback (m)",
     "side_setback_m": "Interior side yard setback (m)",
+    "side_setback_2_m": "Opposite side yard setback, if different (m)",
     "min_landscaped": "Minimum landscaped open space",
     "parking_per_unit": "Parking spaces per unit",
+    "max_parking_coverage": "Maximum share of lot for surface parking",
 }
+PER_UNIT = {"min_lot_area_per_unit_m2", "min_frontage_per_unit_m"}  # divided by, so never zero
+FRACTIONS = {"max_lot_coverage", "min_landscaped", "max_parking_coverage"}
 
 
 def _floor(x: float) -> int:
@@ -114,9 +119,10 @@ def _footprint(r: _Rules, site: Site) -> tuple[float | None, list[str], str]:
         options.append((site.lot_area_m2 * r.v("max_lot_coverage"), r.s("max_lot_coverage"), "lot coverage"))
     yards = ("front_setback_m", "rear_setback_m", "side_setback_m")
     if site.frontage_m and all(r.v(k) is not None for k in yards):
-        width = max(0.0, site.frontage_m - 2 * r.v("side_setback_m"))
+        other_side = r.v("side_setback_2_m")
+        width = max(0.0, site.frontage_m - r.v("side_setback_m") - (r.v("side_setback_m") if other_side is None else other_side))
         depth = max(0.0, site.depth_m - r.v("front_setback_m") - r.v("rear_setback_m"))
-        options.append((width * depth, r.s(*yards), "setbacks"))
+        options.append((width * depth, r.s(*yards, "side_setback_2_m"), "setbacks"))
     return min(options, key=lambda o: o[0]) if options else (None, [], "")
 
 
@@ -137,7 +143,12 @@ def feasibility(zone: dict, site: Site, a: Assumptions | None = None) -> dict:
         cap("Density", area / SQM_PER_HA * v, r.s("max_density_uph"), f"{area:,.0f} m² ÷ 10,000 × {v:g} units/ha")
     if (v := r.v("min_lot_area_per_unit_m2")) is not None:
         cap("Lot area per unit", area / v, r.s("min_lot_area_per_unit_m2"), f"{area:,.0f} m² ÷ {v:g} m² per unit")
-    if not any(r.v(k) is not None for k in ("max_units_per_lot", "max_density_uph", "min_lot_area_per_unit_m2")):
+    if (v := r.v("min_frontage_per_unit_m")) is not None:
+        if site.frontage_m:
+            cap("Frontage per unit", site.frontage_m / v, r.s("min_frontage_per_unit_m"), f"{site.frontage_m:g} m ÷ {v:g} m per unit")
+        else:
+            missing.append("Frontage per unit (enter the lot frontage to include it)")
+    if not caps:
         missing.append("No direct unit or density limit in the dataset for this zone")
 
     gross = a.gross_per_unit
@@ -169,16 +180,19 @@ def feasibility(zone: dict, site: Site, a: Assumptions | None = None) -> dict:
         # count is rounded up, so solve by stepping down from the continuous answer.
         landscaped = r.v("min_landscaped") or 0
         usable = area * (1 - landscaped)
+        share = r.v("max_parking_coverage")
 
         def fits(n):
-            return n * gross / storeys + _ceil(n * ratio) * a.parking_m2_per_space <= usable + EPS
+            parking = _ceil(n * ratio) * a.parking_m2_per_space
+            return n * gross / storeys + parking <= usable + EPS and (share is None or parking <= area * share + EPS)
 
         n = _floor(usable / (gross / storeys + ratio * a.parking_m2_per_space))
         while n and not fits(n):
             n -= 1
-        cap("Surface parking fit", n, r.s("parking_per_unit", "min_landscaped"),
+        cap("Surface parking fit", n, r.s("parking_per_unit", "min_landscaped", "max_parking_coverage"),
             f"{usable:,.0f} m² left after landscaping, shared by the building and "
-            f"{ratio:g} spaces per unit at {a.parking_m2_per_space:g} m² each", "bylaw + assumptions")
+            f"{ratio:g} spaces per unit at {a.parking_m2_per_space:g} m² each"
+            + (f", with parking on at most {share:.0%} of the lot" if share is not None else ""), "bylaw + assumptions")
 
     conformity = []
     for key, actual, label in (("min_lot_area_m2", area, "Lot area"), ("min_frontage_m", site.frontage_m, "Lot frontage")):
@@ -203,7 +217,7 @@ def feasibility(zone: dict, site: Site, a: Assumptions | None = None) -> dict:
         "lot_conforms": all(c["status"] == "pass" for c in conformity) if conformity else None,
         "parking_required": _ceil(best * ratio) if best is not None and ratio is not None else None,
         "net_density_uph": round(best / area * SQM_PER_HA, 1) if best is not None else None,
-        "not_evaluated": missing,
+        "not_evaluated": missing + zone.get("not_modelled", []),
         "notes": zone.get("notes", []),
         "site": asdict(site),
         "assumptions": asdict(a),
@@ -238,6 +252,8 @@ def check_proposal(zone: dict, site: Site, p: Proposal) -> dict:
     add("max_units_per_lot", "Units per lot", r.v("max_units_per_lot"), units, True)
     add("max_density_uph", "Density", r.v("max_density_uph"), units / area * SQM_PER_HA if units is not None else None, True, " units/ha")
     add("min_lot_area_per_unit_m2", "Lot area per unit", per, area / units if units else None, False, " m²")
+    add("min_frontage_per_unit_m", "Frontage per unit", r.v("min_frontage_per_unit_m"),
+        site.frontage_m / units if units and site.frontage_m else None, False, " m")
     add("max_storeys", "Storeys", r.v("max_storeys"), p.storeys, True)
     add("max_height_m", "Height", r.v("max_height_m"), height, True, " m")
     cov = r.v("max_lot_coverage")
@@ -259,7 +275,9 @@ def check_proposal(zone: dict, site: Site, p: Proposal) -> dict:
         "not_provided": unknown,
         "checks": checks,
         "not_evaluated": [STANDARDS[k] for k in STANDARDS if k not in zone["standards"]]
-        + ["Setbacks of the proposed building (check against a site plan)"],
+        + ["Setbacks of the proposed building (check against a site plan)"]
+        + (["Share of the lot covered by parking"] if "max_parking_coverage" in zone["standards"] else [])
+        + zone.get("not_modelled", []),
     }
 
 
@@ -269,13 +287,26 @@ def compare_zones(zones: list[dict], site: Site, a: Assumptions | None = None) -
     return sorted(rows, key=lambda x: (x["max_units"] is None, -(x["max_units"] or 0)))
 
 
+def best(options: list[dict], site: Site, a: Assumptions | None = None) -> dict:
+    """The highest yield among a zone's building types, for when only the zone is known."""
+    return compare_zones(options, site, a)[0]
+
+
 def with_change(zone: dict, standard: str, value: float) -> dict:
     """Copy of a zone with one standard changed, for "what if we amended this rule?"."""
     if standard not in zone["standards"]:
         raise ValueError(f"{zone['code']} has no {standard} to change")
-    if standard == "min_lot_area_per_unit_m2" and value <= 0:
-        raise ValueError("min_lot_area_per_unit_m2 must be above zero")
-    if standard in ("max_lot_coverage", "min_landscaped") and value > 1:
+    if standard in PER_UNIT and value <= 0:
+        raise ValueError(f"{standard} must be above zero")
+    if standard in FRACTIONS and value > 1:
         raise ValueError(f"{standard} is a fraction: write 0.35, not 35")
     rule = {**zone["standards"][standard], "value": value}
     return {**zone, "standards": {**zone["standards"], standard: rule}}
+
+
+def amend(options: list[dict], zone: dict, standard: str, value: float) -> list[dict]:
+    """Building types after one rule in `zone` changes. Types of the same zone that share the rule change with it."""
+    changed = with_change(zone, standard, value)["standards"][standard]
+    old = zone["standards"][standard]
+    return [{**z, "standards": {**z["standards"], standard: changed}}
+            if z.get("base") == zone.get("base") and z["standards"].get(standard) == old else z for z in options]

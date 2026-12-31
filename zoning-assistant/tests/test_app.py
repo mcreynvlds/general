@@ -49,7 +49,7 @@ def test_search_finds_the_right_section(q, section):
 
 
 def test_split_sections_skips_contents_and_merges_repeats():
-    pages = ["5.3.1 Lot Coverage ........ 12\n5.3.2 Height 14",
+    pages = ["5.3.1 Lot Coverage ........ 12\n5.3.2 Height      14",
              "5.3.1 Lot Coverage\nThe maximum is 45 percent.\n5.3.2 Height\nTen metres.", "5.3.2 Height\nExcept on corner lots."]
     s = split_sections(pages)
     assert [(x["section"], x["page"]) for x in s] == [("5.3.1", 2), ("5.3.2", 2)]

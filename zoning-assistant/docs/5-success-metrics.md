@@ -36,15 +36,15 @@ Pause the affected municipality if any of these happen:
 
 ## Baseline, 2026-12-31
 
-Fictional Sampleton bylaw (23 sections). Questions were written by the same author as the bylaw, so expect real performance to be lower.
+Questions were written by the tool's author, not by users. Search was tuned while looking at the Barrie set, so the 14 questions held back are the fairer test.
 
-| Measure | Result |
-| --- | --- |
-| Right section in top 5 search results | 18 of 19 |
-| Right section ranked first | 11 of 19 |
-| AI answer accuracy | **Not measured:** needs Claude API credentials |
+| Measure | Barrie, 26 questions | Barrie, 14 held back | Sampleton (fictional), 19 |
+| --- | --- | --- | --- |
+| Right section in top 5 search results | 21 | 12 | 17 |
+| Right section ranked first | 13 | 4 | 13 |
+| AI answer accuracy | **Not measured:** needs Claude API credentials | Not measured | Not measured |
 
-The miss is instructive: "My plan is one unit over the limit. What can I do?" does not find the variance section, because the question never uses a word like *variance* or *relief*. The assistant can search again with better terms; plain search cannot.
+One miss is instructive: "My plan is one unit over the limit. What can I do?" does not find the variance section, because the question never uses a word like *variance* or *relief*. The assistant can search again with better terms; plain search cannot.
 
 ## Next instrumentation
 

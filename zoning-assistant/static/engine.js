@@ -12,7 +12,7 @@
     if (r.v("max_lot_coverage") !== null) opts.push([site.lot_area_m2 * r.v("max_lot_coverage"), r.s("max_lot_coverage"), "lot coverage"]);
     if (site.frontage_m && yards.every(k => r.v(k) !== null)) {
       const depth = site.depth_m ?? site.lot_area_m2 / site.frontage_m;
-      opts.push([Math.max(0, site.frontage_m - 2 * r.v("side_setback_m")) * Math.max(0, depth - r.v("front_setback_m") - r.v("rear_setback_m")), r.s(...yards), "setbacks"]);
+      opts.push([Math.max(0, site.frontage_m - r.v("side_setback_m") - (r.v("side_setback_2_m") ?? r.v("side_setback_m"))) * Math.max(0, depth - r.v("front_setback_m") - r.v("rear_setback_m")), r.s(...yards, "side_setback_2_m"), "setbacks"]);
     }
     return opts.length ? opts.reduce((a, b) => b[0] < a[0] ? b : a) : [null, [], ""];
   }
@@ -26,6 +26,10 @@
     if ((v = r.v("max_units_per_lot")) !== null) cap("Units per lot", v, r.s("max_units_per_lot"), `${v} per lot`);
     if ((v = r.v("max_density_uph")) !== null) cap("Density", area / HA * v, r.s("max_density_uph"), `${n(area)} m² ÷ 10,000 × ${v} units per hectare`);
     if ((v = r.v("min_lot_area_per_unit_m2")) !== null) cap("Lot area per unit", area / v, r.s("min_lot_area_per_unit_m2"), `${n(area)} m² ÷ ${v} m² per unit`);
+    if ((v = r.v("min_frontage_per_unit_m")) !== null) {
+      if (site.frontage_m) cap("Frontage per unit", site.frontage_m / v, r.s("min_frontage_per_unit_m"), `${n(site.frontage_m)} m ÷ ${v} m per unit`);
+      else missing.push("Frontage per unit (needs the lot frontage)");
+    }
     if (!limits.length) missing.push("Direct unit or density limit");
     if ((v = r.v("max_fsi")) !== null) cap("Floor space index", area * v / gross, r.s("max_fsi"), `${n(area)} m² × ${v} ÷ ${n(gross)} m² gross per unit`, true);
     else missing.push("Floor space index");
@@ -45,10 +49,15 @@
     if (ratio === null) missing.push("Parking");
     else if (a.surface_parking && storeys) {
       const usable = area * (1 - (r.v("min_landscaped") || 0));
-      const fits = u => u * gross / storeys + ceil(u * ratio) * a.parking_m2_per_space <= usable + EPS;
+      const share = r.v("max_parking_coverage");
+      const fits = u => {
+        const parking = ceil(u * ratio) * a.parking_m2_per_space;
+        return u * gross / storeys + parking <= usable + EPS && (share === null || parking <= area * share + EPS);
+      };
       let u = floor(usable / (gross / storeys + ratio * a.parking_m2_per_space));
       while (u && !fits(u)) u--;
-      cap("Surface parking fit", u, r.s("parking_per_unit", "min_landscaped"), `${n(usable)} m² left after landscaping, shared by the building and ${ratio} parking ${ratio === 1 ? "space" : "spaces"} per unit`, true);
+      cap("Surface parking fit", u, r.s("parking_per_unit", "min_landscaped", "max_parking_coverage"),
+        `${n(usable)} m² left after landscaping, shared by the building and ${ratio} parking ${ratio === 1 ? "space" : "spaces"} per unit` + (share === null ? "" : `, with parking on at most ${n(share * 100)}% of the lot`), true);
     }
     const conformity = [];
     for (const [key, actual, rule] of [["min_lot_area_m2", area, "Lot area"], ["min_frontage_m", site.frontage_m ?? null, "Lot frontage"]]) {
@@ -60,7 +69,7 @@
     const best = limits.length ? limits[0].max_units : null;
     return {zone: z.code, max_units: best, binding: limits.filter(l => l.max_units === best).map(l => l.rule), limits, lot_conformity: conformity,
       parking_required: best !== null && ratio !== null ? ceil(best * ratio) : null, net_density_uph: best === null ? null : best / area * HA,
-      not_evaluated: missing, notes: z.notes || [], storeys, footprint_m2: fp, gross_per_unit: gross};
+      not_evaluated: [...missing, ...(z.not_modelled || [])], notes: z.notes || [], storeys, footprint_m2: fp, gross_per_unit: gross};
   }
 
   function check(z, site, p) {
@@ -81,6 +90,7 @@
     add("max_units_per_lot", "Units per lot", r.v("max_units_per_lot"), p.units, true);
     add("max_density_uph", "Density", r.v("max_density_uph"), has(p.units) ? p.units / area * HA : null, true, " units/ha");
     add("min_lot_area_per_unit_m2", "Lot area per unit", r.v("min_lot_area_per_unit_m2"), p.units ? area / p.units : null, false, " m²");
+    add("min_frontage_per_unit_m", "Frontage per unit", r.v("min_frontage_per_unit_m"), p.units && site.frontage_m ? site.frontage_m / p.units : null, false, " m");
     add("max_storeys", "Storeys", r.v("max_storeys"), p.storeys, true);
     add("max_height_m", "Height", r.v("max_height_m"), p.height_m, true, " m");
     add("max_lot_coverage", "Lot coverage", pct(r.v("max_lot_coverage")), share(p.footprint_m2), true, "%");
@@ -92,19 +102,70 @@
     return {result: failed.length ? "does not comply" : unknown.length || !checks.length ? "incomplete" : "complies with the rules checked", failed, not_provided: unknown, checks};
   }
 
-  const withChange = (z, key, value) => ({...z, standards: {...z.standards, [key]: {...z.standards[key], value}}});
+  // The highest yield among a zone's building types; ties keep the bylaw's order.
+  const best = (zones, site, assume) => zones.map(zone => ({zone, r: feasibility(zone, site, assume)})).reduce((a, b) => (b.r.max_units ?? -1) > (a.r.max_units ?? -1) ? b : a);
 
-  // Simple search for the page; the server uses BM25 in app/store.py.
-  const STOP = new Set("a an and are at be by can do does for from how i in is it many much my of on or per the this to what when which with you".split(" "));
-  const SYN = {tall: "height", stories: "storey", floors: "storey", basement: "additional", suite: "additional", townhome: "townhouse", condo: "apartment", car: "parking", bike: "bicycle", yard: "setback"};
-  const words = t => (t.toLowerCase().match(/[a-z0-9]+(?:\.[0-9]+)*/g) || []).filter(w => !STOP.has(w)).map(w => SYN[w] || w).map(w => w.length > 3 ? w.replace(/s$/, "") : w);
-  function search(sections, query, k = 5) {
-    const docs = sections.map(s => [new Set(words(s.title)), new Set(words(s.text)), s]);
-    return docs.map(([t, b, s]) => [[...new Set(words(query))].reduce((sum, w) => {
-      const df = docs.filter(d => d[0].has(w) || d[1].has(w)).length;
-      return sum + (df ? Math.log(1 + docs.length / df) * ((t.has(w) ? 2 : 0) + (b.has(w) ? 1 : 0)) : 0) + (s.section === w ? 20 : 0);
-    }, 0), s]).filter(x => x[0]).sort((x, y) => y[0] - x[0]).slice(0, k).map(x => x[1]);
+  const withChange = (z, key, value) => ({...z, standards: {...z.standards, [key]: {...z.standards[key], value}}});
+  // Building types of the same zone that share a rule change together.
+  const shares = (z, zone, key) => z.base === zone.base && z.standards[key]?.value === zone.standards[key].value && z.standards[key].section === zone.standards[key].section;
+  const amend = (zones, zone, key, value) => zones.map(z => shares(z, zone, key) ? withChange(z, key, value) : z);
+
+  // The same BM25 search as app/store.py, with the word lists kept in step by the parity test.
+  const STOP = new Set((`a an and are at be by can do does for from how i in is it many much my of on or per the this to what when which with you me we our there any get have has had must should
+    would could will need want add put build built allowed permitted allow long big close count rule rules apply applies special one if so`).split(/\s+/));
+  const SYN = {
+    tall: ["height"], taller: ["height"], high: ["height"], higher: ["height"], floors: ["storey"], stories: ["storey"], story: ["storey"],
+    far: ["floor", "space", "index"], fsi: ["floor", "space", "index"], fourplex: ["multiple", "dwelling"], triplex: ["multiple", "dwelling"], duplex: ["dwelling"],
+    condo: ["apartment"], townhome: ["townhouse"], house: ["dwelling", "residential"], houses: ["dwelling", "residential"], home: ["dwelling", "residential"],
+    homes: ["dwelling", "residential"], semi: ["detached", "dwelling"], units: ["density", "dwelling"], basement: ["additional", "unit"], suite: ["additional", "unit"],
+    granny: ["additional", "unit"], coach: ["additional", "unit"], backyard: ["accessory", "additional"], garden: ["accessory", "additional"],
+    laneway: ["accessory", "additional"], shed: ["accessory", "building"], garage: ["accessory", "building"], shop: ["commercial"], shops: ["commercial"],
+    store: ["commercial"], stores: ["commercial"], downtown: ["central", "area", "commercial"], car: ["parking"], cars: ["parking"], park: ["parking"],
+    yard: ["setback"], setback: ["yard"], wide: ["frontage", "width"], width: ["frontage"], ground: ["level"], floor: ["storey"], green: ["landscaped"],
+    amenity: ["outdoor"], patio: ["deck"], beside: ["abutting"], next: ["abutting"],
+  };
+  const ADDRESS = /\b\d+ [a-z]{3,}|\b[a-z]{3,} (?:road|street|drive|avenue|crescent|court|lane|boulevard|parkway|way)\b/;
+  const MEANING = /\b(means?|defin\w*|counts? as|includes?|measure[ds]?)\b/i;
+  const stem = w => w.length > 4 && w.endsWith("ies") ? w.slice(0, -3) + "y" : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w;
+  const split = t => (t.toLowerCase().match(/[a-z0-9]+(?:\.[0-9]+)*/g) || []).filter(w => !STOP.has(w));
+  const words = t => split(t).map(stem);
+  // Everyday words also stand for the bylaw's own, at a lower weight than what was typed.
+  function queryWords(q) {
+    const out = new Map(), add = (w, x) => out.set(w, Math.max(out.get(w) || 0, x));
+    for (const w of split(q)) {add(stem(w), 1); for (const x of SYN[w] || []) add(stem(x), .6)}
+    return out;
   }
-  const api = {feasibility, check, withChange, search};
+  const indexes = new WeakMap();
+  function index(sections) {
+    if (indexes.has(sections)) return indexes.get(sections);
+    const docs = sections.map(s => {
+      const count = new Map(), list = words(`${s.section.replace(/^[\d.]+/, "")} ${s.title} ${s.title} ${s.text}`);
+      for (const w of list) count.set(w, (count.get(w) || 0) + 1);
+      return {count, length: list.length};
+    }), df = new Map();
+    for (const d of docs) for (const w of d.count.keys()) df.set(w, (df.get(w) || 0) + 1);
+    const ix = {docs, df, average: docs.reduce((t, d) => t + d.length, 0) / Math.max(1, docs.length)};
+    indexes.set(sections, ix);
+    return ix;
+  }
+  function search(sections, query, k = 5, {exceptions = "", zones = []} = {}) {
+    const {docs, df, average} = index(sections), text = query.toLowerCase(), q = queryWords(query), address = text.match(ADDRESS)?.[0], wanted = address || /\bsp\b/.test(text), meaning = MEANING.test(text);
+    const named = new Set(text.match(/[a-z0-9-]+/g)), cited = new Map();
+    for (const z of zones) for (const r of Object.values(z.standards)) cited.set(r.section, cited.get(r.section) || named.has(z.base.toLowerCase()) || named.has(z.code.toLowerCase()));
+    return docs.map((d, i) => {
+      const s = sections[i], id = s.section.toLowerCase(); let score = 0;
+      for (const [w, weight] of q) {
+        const f = d.count.get(w);
+        if (f) score += weight * Math.log(1 + (docs.length - df.get(w) + .5) / (df.get(w) + .5)) * f * 2.2 / (f + 1.2 * (.6 + .4 * d.length / average));
+      }
+      if (exceptions && id.startsWith(exceptions)) {if (!wanted) score *= .5; else if (address && `${s.title} ${s.text.slice(0, 200)}`.toLowerCase().includes(address)) score += 10}
+      const term = id.includes(" ") && id.slice(id.indexOf(" ") + 1);
+      if (term) score = meaning ? score + (text.includes(term) ? 5 : 0) : score * .6;
+      if (cited.has(s.section)) score *= cited.get(s.section) ? 1.7 : 1.3;
+      if (q.has(id)) score += 10;
+      return [score, i];
+    }).filter(x => x[0]).sort((x, y) => y[0] - x[0] || x[1] - y[1]).slice(0, k).map(x => sections[x[1]]);
+  }
+  const api = {feasibility, best, check, withChange, shares, amend, search, words, queryWords};
   if (typeof module !== "undefined") module.exports = api; else root.Zoning = api;
 })(this);

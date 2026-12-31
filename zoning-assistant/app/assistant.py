@@ -15,11 +15,12 @@ MODEL = os.environ.get("ZONING_MODEL", "claude-opus-5-6")
 
 SYSTEM = """You help developers, homeowners and municipal staff understand one zoning bylaw: {name}.
 
-Data status: {status}. Consolidation: {consolidated}. Zones with structured standards: {zones}.
+Data status: {status}. Consolidation: {consolidated}. Zone codes with structured standards: {zones}.{extra}
 
 How to answer
 - Look rules up with the tools before stating them. Your general knowledge of zoning is not a source for this municipality.
-- Cite every rule you state as [s. 4.2], using section numbers the tools returned.
+- Cite every rule you state as [s. 4.2], using section numbers the tools returned. Cite a definition by its whole label, such as [s. 3.2 Lot Coverage].
+- If a zone has several building types and the person has not chosen one, compare the ones that matter.
 - Get unit counts, densities and pass/fail results from calculate_feasibility or check_building, not from your own arithmetic.
 - If the lot's zone, area or another needed input is missing, ask for it. If the zone is unknown, tell the person to check the municipality's zoning map.
 - If the bylaw text does not answer the question, say so and suggest what to ask planning staff.
@@ -37,8 +38,10 @@ class AssistantUnavailable(RuntimeError):
     """The AI answer could not be produced; the message is safe to show."""
 
 
-def cited_sections(text: str) -> list[str]:
-    return sorted({n for group in CITE.findall(text) for n in SECTION.findall(group)})
+def cited_sections(text: str, known=()) -> list[str]:
+    """Section numbers in [s. ...] brackets. A label in known, such as "3.2 Lot Coverage", counts as one."""
+    return sorted({n for group in CITE.findall(text)
+                   for n in ([group.strip()] if group.strip() in known else SECTION.findall(group))})
 
 
 def _sections_in(value) -> set[str]:
@@ -77,7 +80,7 @@ def build_tools(bylaw: Bylaw, seen: set[str], trace: list[dict]):
         """Get a zone's permitted uses and numeric standards with their section numbers.
 
         Args:
-            code: Zone code, e.g. "R2".
+            code: Zone code from the list, e.g. "R2" or "RM2 walk-up".
         """
         return run("get_zone", {"code": code}, lambda: bylaw.zone(code))
 
@@ -128,13 +131,23 @@ def build_tools(bylaw: Bylaw, seen: set[str], trace: list[dict]):
     return [search_bylaw, get_zone, calculate_feasibility, check_building]
 
 
+def _extra(meta: dict) -> str:
+    out = f" {meta['not_loaded']}" if meta.get("not_loaded") else ""
+    if meta.get("exceptions"):
+        out += (f" Sections starting {meta['exceptions']} change the rules for named properties:"
+                " when someone gives an address or an SP number, search for it.")
+    return out
+
+
 def ask(bylaw: Bylaw, question: str, history: list[dict] | None = None, client=None) -> dict:
     """Answer one question. history is earlier turns as plain {"role", "content"} text."""
     seen: set[str] = set()
     trace: list[dict] = []
     system = SYSTEM.format(name=bylaw.meta["name"], status=bylaw.meta["status"],
                            consolidated=bylaw.meta.get("consolidated", "unknown"),
-                           zones=", ".join(bylaw.zones) or "none")
+                           zones="; ".join(f"{z['code']} = {z['base'] + ', ' + z['form'] if z.get('form') else z['name']}"
+                                           for z in bylaw.zones.values()) or "none",
+                           extra=_extra(bylaw.meta))
     try:
         client = client or anthropic.Anthropic(timeout=120.0)
         final = client.beta.messages.tool_runner(
@@ -165,11 +178,12 @@ def ask(bylaw: Bylaw, question: str, history: list[dict] | None = None, client=N
     if final.stop_reason != "end_turn":
         raise AssistantUnavailable(f"The assistant could not finish this answer ({final.stop_reason}).")
     text = "".join(b.text for b in final.content if b.type == "text").strip()
-    cited = cited_sections(text)
+    cited = cited_sections(text, bylaw.by_section)
+    looked_up = seen | {s.split(" ", 1)[0] for s in seen}  # seeing a definition in 3.2 counts as seeing 3.2
     return {
         "answer": text,
-        "sources": [bylaw.by_section[c] for c in cited if c in seen and c in bylaw.by_section],
+        "sources": [bylaw.by_section[c] for c in cited if c in looked_up and c in bylaw.by_section],
         # Cited but never returned by a tool in this turn: possibly made up.
-        "unverified_citations": [c for c in cited if c not in seen],
+        "unverified_citations": [c for c in cited if c not in looked_up],
         "steps": trace,
     }

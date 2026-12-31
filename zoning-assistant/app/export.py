@@ -4,7 +4,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from .server import ROOT, SCRIPTS, page_data
+from .server import MAPS, ROOT, SCRIPTS, page_data
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
@@ -14,4 +14,6 @@ if __name__ == "__main__":
     for name in ("index.html", *SCRIPTS, "vendor/three.LICENSE.txt"):
         (out / name).parent.mkdir(exist_ok=True)
         shutil.copy(ROOT / "static" / name, out / name)
-    (out / "bylaws.json").write_text(json.dumps(page_data(), ensure_ascii=False, indent=1), encoding="utf-8")
+    for slug, path in MAPS.items():
+        shutil.copy(path, out / f"{slug}-map.json")
+    (out / "bylaws.json").write_text(json.dumps(page_data(), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

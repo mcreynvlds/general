@@ -1,11 +1,11 @@
 // The 3D massing model. It draws only numbers handed to it by app.js.
 // Axes in metres: x runs along the street, y is up, z points south to the street.
-// The lot sits at x = -w/2..w/2, z = -d..0. Neighbouring buildings are generic.
+// The lot sits at x = -w/2..w/2, z = -d..0. Neighbours are generic, or real ones from surroundings.js.
 window.Model = (() => {
   const T = window.THREE, V = (x, y, z) => new T.Vector3(x, y, z);
-  const LIGHT = {bg: "#e6e8ea", ground: "#eceeef", block: "#fbfbfa", roof: "#f3f3f1", road: "#d2d5d9", walk: "#f3f4f4", mark: "#f7f8f8", lawn: "#cdd8bf", pave: "#dcdcd8", line: "#8b9299", edge: "#9aa0a7",
+  const LIGHT = {bg: "#e6e8ea", ground: "#eceeef", block: "#fbfbfa", roof: "#f3f3f1", road: "#d2d5d9", walk: "#f3f4f4", mark: "#f7f8f8", lawn: "#cdd8bf", park: "#dbe3d0", sand: "#ece4d2", water: "#c2d5e3", pave: "#dcdcd8", line: "#8b9299", edge: "#9aa0a7",
     clad: "#d8b48b", clad2: "#c9a27a", slab: "#f7f3ec", glass: "#55697d", slate: "#747b83", tree: "#aebd9c", tree2: "#c3cdb6", trunk: "#a39a8d", ink: "#15171a", accent: "#1f3fd4", bad: "#d13a22", car: "#ffffff", sun: 2.45, sky: 1.95, low: "#c9c4bb"};
-  const DARK = {bg: "#17191c", ground: "#212428", block: "#43484f", roof: "#4d525a", road: "#17191c", walk: "#2b2f34", mark: "#4a4f56", lawn: "#3a4735", pave: "#34373c", line: "#6d747c", edge: "#23262a",
+  const DARK = {bg: "#17191c", ground: "#212428", block: "#43484f", roof: "#4d525a", road: "#17191c", walk: "#2b2f34", mark: "#4a4f56", lawn: "#3a4735", park: "#29312a", sand: "#3b382f", water: "#1c2f40", pave: "#34373c", line: "#6d747c", edge: "#23262a",
     clad: "#d2a675", clad2: "#b98d60", slab: "#e5ded2", glass: "#27323f", slate: "#5b636c", tree: "#56664c", tree2: "#495741", trunk: "#5c554c", ink: "#eceef0", accent: "#9db0ff", bad: "#ff7a63", car: "#7d848c", sun: 2.6, sky: 1.25, low: "#3a3a3d"};
   let P = LIGHT, renderer, scene, cam, sun, hemi, host, layer, hooks, root, south, handle, raf = 0, last = 0, data = null;
   let safe = [0, 0], floats = [], frozen = false, zoom = 1, frame = {r: 40, t: null, box: [-15, 0, -40, 15, 12, 0]}, view = "3d", light = {day: "sep", hour: 14.5}, show = {envelope: true, context: true};
@@ -45,6 +45,27 @@ window.Model = (() => {
         this.face([[x0, y, z1], [x1, y, z1], [xm, r, z1]], wall); this.face([[x1, y, z0], [x0, y, z0], [xm, r, z0]], wall);
         this.line([a, e, c], [a, e, d], [xm, r, d], [xm, r, c], [a, e, c]); this.line([xm, r, d], [b, e, d], [b, e, c], [xm, r, c]);
       }
+    }
+    // Outlines are lists of [x, z]. Turned so faces point up and out.
+    turned(rings) {return rings.map((r, i) => {let a = 0; r.forEach((p, k) => {const q = r.at(k - 1); a += (p[0] - q[0]) * (p[1] + q[1])}); return a > 0 === !i ? r : [...r].reverse()})}
+    sheet(rings, y, hex) {
+      const v = rings.map(r => r.map(p => new T.Vector2(p[0], -p[1]))), all = rings.flat();
+      for (const t of T.ShapeUtils.triangulateShape(v[0], v.slice(1))) this.face(t.map(i => [all[i][0], y, all[i][1]]), hex);
+    }
+    block(rings, h, hex, top) {
+      rings = this.turned(rings); this.sheet(rings, h, top);
+      for (const r of rings) r.forEach((b, i) => {
+        const a = r.at(i - 1), c = r[(i + 1) % r.length];
+        this.face([[a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]]], hex, [.84, .84, 1, 1]); this.line([a[0], h, a[1]], [b[0], h, b[1]]);
+        const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]]; if (Math.abs(u[0] * v[1] - u[1] * v[0]) > .3 * Math.hypot(...u) * Math.hypot(...v)) this.line([b[0], 0, b[1]], [b[0], h, b[1]]);
+      });
+    }
+    ribbon(pts, w, y, hex) {
+      const r = w / 2;
+      pts.forEach((b, i) => {
+        if (i) {const a = pts[i - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > .01) {const x = (b[1] - a[1]) / L * r, z = -(b[0] - a[0]) / L * r; this.face([[a[0] + x, y, a[1] + z], [a[0] - x, y, a[1] - z], [b[0] - x, y, b[1] - z], [b[0] + x, y, b[1] + z]], hex)}}
+        for (let k = 0; k < 8; k++) {const s = k * Math.PI / 4, t = s + Math.PI / 4; this.face([[b[0], y, b[1]], [b[0] + Math.sin(s) * r, y, b[1] + Math.cos(s) * r], [b[0] + Math.sin(t) * r, y, b[1] + Math.cos(t) * r]], hex)}
+      });
     }
     into(group, {cast = true, receive = true, edge = P.edge, opacity = .75, mat} = {}) {
       if (this.p.length) {
@@ -117,6 +138,28 @@ window.Model = (() => {
     G.into(g, {cast: false}); M.into(g); S.into(s); planted(g, t); planted(s, ts);
   }
 
+  // Real streets, water and buildings, turned so the lot faces its street. Kept until something in it changes.
+  let kept = null;
+  const drop = g => g.traverse(c => {c.geometry?.dispose(); c.material?.dispose(); c.isInstancedMesh && c.dispose()});
+  function real({map, place, gone}) {
+    const key = [map, place, P, show.context, gone.join()];
+    if (!kept || key.some((k, i) => k !== kept.key[i])) {
+      if (kept) {drop(kept.g); drop(kept.s)}
+      const g = new T.Group(), s = new T.Group(), G = new Mesher(), M = new Mesher(), S = new Mesher(), f = Surroundings.toLot(place), at = r => r.map(f), all = l => l.map(at), E = 2600, off = new Set(gone);
+      G.flat(-E, -E, E, E, 0, P.ground);
+      for (const [list, y, hex] of [[map.parks, .015, P.park], [map.beach, .02, P.sand], [map.water, .03, P.water]]) for (const r of list) G.sheet(G.turned(all(r)), y, hex);
+      for (const l of map.creeks) G.ribbon(at(l), 3, .035, P.water); for (const l of map.rails) G.ribbon(at(l), 2.4, .06, P.mark);
+      for (const x of map.streets) if (!x.minor) G.ribbon(at(x.pts), x.w + 5, .045, P.walk);
+      for (const x of map.streets) G.ribbon(at(x.pts), x.w, x.minor ? .055 : .075, x.minor ? P.pave : P.road);
+      if (show.context) {
+        map.buildings.forEach((b, i) => {if (!off.has(i)) (f(b.at)[1] > place.off ? S : M).block(all(b.rings), b.h, P.block, P.roof)});
+        planted(g, map.trees.map((p, i) => [...f(p), 2.2 + i % 3 * .4]).filter(([x, z]) => Math.abs(x) > 45 || z > 2 || z < -105));
+      }
+      G.into(g, {cast: false}); M.into(g); S.into(s); kept = {key, g, s};
+    }
+    root.add(kept.g); south.add(kept.s);
+  }
+
   // The subject building: slabs, cladding, windows, balconies and roof, sized from the calculation.
   function building(g, b, s) {
     const M = new Mesher(), W = new Mesher(), fins = [], {x0, x1, z0, z1, st, fh} = b, H = st * fh, bw = x1 - x0, bd = z1 - z0;
@@ -168,14 +211,15 @@ window.Model = (() => {
   let tags = [];
   function label(x, y, z, text, cls = "") {const e = document.createElement("span"); e.className = "tag3 " + cls; e.textContent = text; layer.append(e); tags.push({e, p: V(x, y, z)})}
   function clear() {
-    tags.forEach(t => t.e.remove()); tags = [];
-    for (const o of [root, south]) if (o) {scene.remove(o); o.traverse(c => {c.geometry?.dispose(); c.material?.dispose(); c.isInstancedMesh && c.dispose()})}
+    tags.forEach(t => t.e.remove()); tags = []; if (kept) {kept.g.removeFromParent(); kept.s.removeFromParent()}
+    for (const o of [root, south]) if (o) {scene.remove(o); drop(o)}
     root = new T.Group(); south = new T.Group(); scene.add(root, south);
   }
 
   function site(s) {
-    const g = root, {w, d, fs, rs, ss} = s, L = new Mesher(), t = [], b = s.b, right = w / 2;
-    district(root, south, w / 2, Math.max(d, 34));
+    const g = root, {w, d, fs, rs, ss, ss2} = s, L = new Mesher(), t = [], b = s.b, right = w / 2;
+    const curb = s.real ? s.real.place.curb : 2.6;
+    if (s.real) real(s.real); else if (s.wait) {const G = new Mesher(); G.flat(-320, -320, 320, 320, 0, P.ground); G.into(g, {cast: false})} else district(root, south, w / 2, Math.max(d, 34));
     L.flat(-w / 2, -d, w / 2, 0, .1, P.lawn);
     let drawn = 0, back = -d + .8;
     const stop = b ? b.z0 - 1 : -fs;
@@ -184,7 +228,7 @@ window.Model = (() => {
       while (cols > 0 && drawn < s.cars && back + 5.5 <= stop) {for (let i = 0; i < cols && drawn < s.cars; i++, drawn++) pads.push([-w / 2 + .8 + i * 2.7, back]); rows++; back += rows % 2 ? 11.5 : 5.5}
       if (pads.length) {
         const end = Math.min(stop + .4, pads.at(-1)[1] + (rows % 2 ? 11.2 : 5.7)); L.flat(-w / 2 + .5, -d + .5, w / 2 - .5, end, .14, P.pave);
-        if (b && right - b.x1 >= 2.6) L.flat(Math.max(b.x1 + .3, right - 3.6), end, right - .25, 2.6, .135, P.pave); else if (!b) L.flat(right - 4, end, right - .5, 2.6, .135, P.pave);
+        if (b && right - b.x1 >= 2.6) L.flat(Math.max(b.x1 + .3, right - 3.6), end, right - .25, curb, .135, P.pave); else if (!b) L.flat(right - 4, end, right - .5, curb, .135, P.pave);
         for (const [x, z] of pads) L.line([x, .17, z], [x, .17, z + 5.4]); const [x, z] = pads.at(-1); L.line([x + 2.7, .17, z], [x + 2.7, .17, z + 5.4]);
         pads.forEach(([x, z], i) => i * 7 % 5 < 3 && car(L, x + 1.35, z + 2.75, false));
       }
@@ -192,10 +236,10 @@ window.Model = (() => {
     L.into(g, {edge: P.line, opacity: .9});
     if (!drawn && d - (b ? fs + b.z1 - b.z0 : 0) > 8) t.push([-w * .3, -d + 3.4, 2.3], [w * .28, -d + 4.2, 2.7], [0, -d + 2.8, 1.8]);
     if (fs >= 3.5) {t.push([-w / 2 + 1.9, -1.9, 1.35]); if (w > 20 && !drawn) t.push([w / 2 - 2, -1.9, 1.45])}
-    planted(g, t); people(g, [[-w * .22, 1.2], [-w * .22 + .7, 1.35], [w / 2 + 7, 1.1], [-w / 2 - 12, 1.4], [w * .2, 11.6]]);
+    planted(g, t); people(g, [[-w * .22, 1.2], [-w * .22 + .7, 1.35], [w / 2 + 7, 1.1], [-w / 2 - 12, 1.4], ...s.real ? [] : [[w * .2, 11.6]]]);
     if (b) building(g, b, s);
     g.add(lines(loop(-w / 2, -d, w / 2, 0, .2), P.ink, {opacity: 1}));
-    const ex0 = -w / 2 + ss, ex1 = w / 2 - ss, ez0 = -d + rs, ez1 = -fs;
+    const ex0 = -w / 2 + ss, ex1 = w / 2 - ss2, ez0 = -d + rs, ez1 = -fs;
     if (ex1 > ex0 && ez1 > ez0) {
       g.add(lines(loop(ex0, ez0, ex1, ez1, .24), P.accent, {dash: .9, over: true, opacity: .9}));
       if (s.maxH && show.envelope) {acrylic(g, ex0, .24, ez0, ex1, s.maxH, ez1, P.accent, .055); label(ex0, s.maxH, ez1, `${s.maxHText} height limit`, "acc")}
@@ -205,6 +249,7 @@ window.Model = (() => {
     const y = .3, zf = 1.4, xr = w / 2 + 1.6;
     g.add(lines([-w / 2, y, zf, w / 2, y, zf, -w / 2, y, zf - .8, -w / 2, y, zf + .8, w / 2, y, zf - .8, w / 2, y, zf + .8, xr, y, -d, xr, y, 0, xr - .8, y, -d, xr + .8, y, -d, xr - .8, y, 0, xr + .8, y, 0], P.ink, {over: true, opacity: .85}));
     label(0, y, zf, s.wText, "dim"); label(xr, y, -d / 2, s.dText, "dim"); if (b) label((b.x0 + b.x1) / 2, b.top + 1.2, (b.z0 + b.z1) / 2, s.text, "sub");
+    if (s.real?.place.street) label(0, .1, s.real.place.off, s.real.place.street, "dim");
     tags.sort((p, q) => q.e.matches(".sub") - p.e.matches(".sub"));
     const top = Math.max(b?.top ?? 0, show.envelope ? s.maxH || 0 : 0, 5);
     return {r: Math.max(20, Math.hypot(w + 6, d + 8) * .53, top * 1.15), t: [0, top * .34, -d / 2 + 1], box: [-w / 2 - 1, 0, -d - 1, w / 2 + 3, top, 3], drawn};
@@ -240,7 +285,7 @@ window.Model = (() => {
     if (!renderer || !data) return;
     measure(); clear(); const f = data.kind === "site" ? site(data) : block(data);
     if (!frozen) {frame = f; aim()}
-    handle.hidden = data.kind !== "site" || !hooks.resize; wake(); return f.drawn;
+    handle.hidden = data.kind !== "site" || !hooks.resize; renderer.shadowMap.needsUpdate = true; wake(); return f.drawn;
   }
   function aim() {
     const v = VIEWS[view]; const [x0, y0, z0, x1, y1, z1] = frame.box, t = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half = Math.tan(v.fov * Math.PI / 360);
@@ -258,11 +303,11 @@ window.Model = (() => {
   function place() {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     const a = cur.az * Math.PI / 180, e = cur.el * Math.PI / 180, half = Math.tan(cur.fov * Math.PI / 360), D = cur.r / half, t = V(cur.x, cur.y, cur.z);
-    cam.aspect = w / h; cam.fov = cur.fov; cam.near = Math.max(1, D - 420); cam.far = D + 700;
+    cam.aspect = w / h; cam.fov = cur.fov; const wide = !!data?.real; cam.near = Math.max(1, D - (wide ? 900 : 420)); cam.far = D + (wide ? 1700 : 700);
     cam.position.set(t.x + Math.sin(a) * Math.cos(e) * D, t.y + Math.sin(e) * D, t.z + Math.cos(a) * Math.cos(e) * D);
     cam.up.set(e > 1.5 ? -Math.sin(a) : 0, e > 1.5 ? 0 : 1, e > 1.5 ? -Math.cos(a) : 0); cam.lookAt(t); cam.setViewOffset(w, h, 0, (safe[1] - safe[0]) / 2, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    scene.fog.near = D + cur.r * .7; scene.fog.far = D + Math.max(150, cur.r * 3.1);
-    if (south) south.visible = !(cur.el < 17 && Math.cos(a) > .2);
+    scene.fog.near = D + cur.r * (wide ? 2 : .7); scene.fog.far = D + Math.max(wide ? 650 : 150, cur.r * (wide ? 6 : 3.1));
+    if (south) {const see = !(cur.el < 17 && Math.cos(a) > .2); if (south.visible !== see) {south.visible = see; renderer.shadowMap.needsUpdate = true}}
     const at = p => {const q = p.clone().project(cam); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h, q.z < 1]};
     // Labels keep clear of the controls and each other; one with no free spot nearby is left out.
     const used = [...floats];
@@ -274,7 +319,7 @@ window.Model = (() => {
       used.push([x, y, bw, bh]); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
     }
     if (data?.kind === "site") {const [x, y] = at(V(data.w / 2, .2, -data.d)); handle.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`}
-    hooks.turn?.(cur.az, cur.el);
+    const [nx, nz] = data?.real?.place.dir || [0, -1]; hooks.turn?.(Math.atan2(nx * Math.cos(a) - nz * Math.sin(a), -nx * Math.sin(a) - nz * Math.cos(a)) * 180 / Math.PI);
   }
   function tick(now) {
     raf = 0; const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; let moving = false;
@@ -288,8 +333,9 @@ window.Model = (() => {
     const q = Math.PI / 180, lat = (light.lat ?? 44) * q, dec = {mar: 0, jun: 23.44, sep: 0, dec: -23.44}[light.day] * q, H = (light.hour - 12) * 15 * q;
     const alt = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H)), az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)), up = alt > .02;
     sun.visible = up; hemi.intensity = up ? P.sky : P.sky * .8; sun.intensity = P.sun * clamp(alt / .22, .35, 1);
-    const f = frame.t || [0, 0, -20], R = Math.max(95, frame.r * 1.7), c = Object.assign(sun.shadow.camera, {left: -R, right: R, top: R, bottom: -R, near: 1, far: 900}); c.updateProjectionMatrix();
-    sun.target.position.set(...f); sun.position.set(f[0] - Math.sin(az) * Math.cos(alt) * 400, Math.sin(alt) * 400, f[2] + Math.cos(az) * Math.cos(alt) * 400); sun.target.updateMatrixWorld(); wake();
+    const f = frame.t || [0, 0, -20], R = Math.max(data?.real ? 140 : 95, frame.r * 1.7), c = Object.assign(sun.shadow.camera, {left: -R, right: R, top: R, bottom: -R, near: 1, far: 900}); c.updateProjectionMatrix();
+    const e = -Math.sin(az) * Math.cos(alt) * 400, n = -Math.cos(az) * Math.cos(alt) * 400, [de, dn] = data?.real?.place.dir || [0, -1];
+    renderer.shadowMap.needsUpdate = true; sun.target.position.set(...f); sun.position.set(f[0] - dn * e + de * n, Math.sin(alt) * 400, f[2] + de * e + dn * n); sun.target.updateMatrixWorld(); wake();
     return alt / q;
   }
   function theme() {
@@ -300,22 +346,31 @@ window.Model = (() => {
   function init(el, h) {
     host = el; hooks = h; layer = el.querySelector(".labels"); handle = el.querySelector(".grip");
     try {renderer = new T.WebGLRenderer({antialias: true, powerPreference: "high-performance"})} catch {renderer = null; return false}
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFSoftShadowMap;
     const c = renderer.domElement; c.setAttribute("aria-hidden", "true"); el.prepend(c);
     scene = new T.Scene(); scene.fog = new T.Fog(P.bg, 100, 300); cam = new T.PerspectiveCamera(26, 1, 1, 1000); hemi = new T.HemisphereLight(); sun = new T.DirectionalLight("#fffaf0", 2);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(hemi, sun, sun.target);
     new ResizeObserver(() => {if (host.clientWidth && host.clientHeight) {renderer.setSize(host.clientWidth, host.clientHeight, false); measure(); if (data && !frozen) {aim(); Object.assign(cur, goal)} place(); renderer.render(scene, cam)}}).observe(host);
     new MutationObserver(theme).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]}); matchMedia("(prefers-color-scheme:dark)").addEventListener("change", theme);
     // Drag to orbit, two fingers or buttons to zoom.
-    const fingers = new Map(); let gap = 0;
-    c.addEventListener("pointerdown", e => {fingers.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); gap = 0});
+    const fingers = new Map(); let gap = 0, tap = null;
+    c.addEventListener("pointerdown", e => {fingers.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); gap = 0; tap = fingers.size === 1 ? [e.clientX, e.clientY, e.timeStamp] : null});
     c.addEventListener("pointermove", e => {
-      const p = fingers.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      const p = fingers.get(e.pointerId); if (!p) return; if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 6) tap = null; if (tap) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]);
       if (fingers.size === 2) {const [a, b] = [...fingers.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) api.zoom(gap / n); gap = n; return}
       if (view !== "3d") {view = "3d"; if (goal.el > 80) goal.el = 60; aim(); hooks.view?.("3d")}
       goal.az -= dx * .32; goal.el = clamp(goal.el + (e.pointerType === "touch" ? 0 : dy * .25), 10, 80); cur.az = goal.az; cur.el = still.matches ? goal.el : cur.el; wake();
     });
-    for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {fingers.delete(e.pointerId); gap = 0});
+    for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {
+      fingers.delete(e.pointerId); gap = 0; const up = tap; tap = null;
+      if (t === "pointerup" && up && e.timeStamp - up[2] < 500 && data?.real && hooks.move) point(e);
+    });
+    // A click or tap on the real map says where the lot should go.
+    function point(e) {
+      const b = host.getBoundingClientRect(), {o, dir} = data.real.place; ray.setFromCamera(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam);
+      const on = ray.intersectObjects([kept.g, kept.s].filter(g => g.parent?.visible), true).find(x => x.object.isMesh), {x, z} = on?.point || {}; if (x === undefined || Math.abs(x) < data.w / 2 && z < 0 && z > -data.d) return;
+      hooks.move([o[0] - dir[1] * x + dir[0] * z, o[1] + dir[0] * x + dir[1] * z]);
+    }
     c.addEventListener("wheel", e => {if (!e.ctrlKey && !hooks.wheel()) return; e.preventDefault(); api.zoom(Math.exp(e.deltaY * .0012))}, {passive: false});
     // The square grip on the rear corner of the lot resizes it.
     const ray = new T.Raycaster(), floor = new T.Plane(V(0, 1, 0), 0), hit = V(0, 0, 0); let id = null;
@@ -325,11 +380,13 @@ window.Model = (() => {
     handle.addEventListener("keydown", e => {const k = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; if (k && data) {e.preventDefault(); hooks.resize(data.w + k[0], data.d + k[1])}});
     theme(); return true;
   }
+  // Real surroundings are worth seeing, so the camera starts further back.
+  const base = () => data?.real && view !== "street" ? 1.5 : 1;
   const api = {
     init, sun: o => {Object.assign(light, o); return renderer ? sunlight() : 0},
-    set(d) {const first = !data || data.kind !== d.kind; data = d; if (first) zoom = 1; const n = draw(); if (renderer && !frozen) sunlight(); return n},
-    view(v) {view = v; zoom = 1; const a = VIEWS[v]; goal.az = a.az + Math.round((cur.az - a.az) / 360) * 360; goal.el = a.el; if (data) aim(); wake()},
-    zoom(f) {zoom = clamp(zoom * f, .45, 2); aim(); wake()}, show(o) {Object.assign(show, o); draw()},
+    set(d) {const first = !data || data.kind !== d.kind || !data.real !== !d.real; data = d; if (first) zoom = base(); const n = draw(); if (renderer && !frozen) sunlight(); return n},
+    view(v) {view = v; zoom = base(); const a = VIEWS[v]; goal.az = a.az + Math.round((cur.az - a.az) / 360) * 360; goal.el = a.el; if (data) aim(); wake()},
+    zoom(f) {zoom = clamp(zoom * f, .45, data?.real ? 7 : 2); aim(); wake()}, show(o) {Object.assign(show, o); draw()},
     get state() {return {raf, tris: renderer?.info.render.triangles, calls: renderer?.info.render.calls}},
   };
   return api;

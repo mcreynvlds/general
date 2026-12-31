@@ -1,0 +1,614 @@
+[
+ {
+  "code": "R1",
+  "name": "Residential Single Detached Dwelling First Density",
+  "kind": "low",
+  "uses_section": "5.2.1",
+  "permitted_uses": ["Single detached dwelling", "Additional residential units", "Converted dwelling", "Boarding, lodging or rooming house (small)", "Group home", "Place of worship", "Bed and breakfast", "Child care as an accessory use", "Home occupation"],
+  "standards": {
+   "max_units_per_lot": {"value": 4, "section": "5.2.1.1"},
+   "min_lot_area_m2": {"value": 900, "section": "5.3.1"},
+   "min_frontage_m": {"value": 22, "section": "5.3.1"},
+   "front_setback_m": {"value": 4.5, "section": "5.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.3.1"},
+   "side_setback_m": {"value": 1.2, "section": "5.3.1"},
+   "max_lot_coverage": {"value": 0.45, "section": "5.3.1"},
+   "max_height_m": {"value": 10, "section": "5.3.1"},
+   "parking_per_unit": {"value": 1, "section": "5.2.9.3"}
+  },
+  "notes": ["Four homes means one house plus up to three additional units, inside it or in up to two backyard buildings (s. 5.2.9.1, 5.2.9.2).", "A house with no additional unit needs 1.5 parking spaces instead of 1 (s. 4.6.1).", "An attached garage must be 7 m from the front lot line (s. 5.3.1). Without an attached garage or carport, one side yard must be 3 m (s. 5.3.3.2).", "A lot or house that already exists doesn't have to meet today's lot size, yard or coverage rules when units are added inside it, only the parking rule (s. 5.2.9.1)."],
+  "not_modelled": ["No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+ },
+ {
+  "code": "R2",
+  "name": "Residential Single Detached Dwelling Second Density",
+  "kind": "low",
+  "uses_section": "5.2.1",
+  "permitted_uses": ["Single detached dwelling", "Additional residential units", "Converted dwelling", "Boarding, lodging or rooming house (small)", "Group home", "Place of worship", "Bed and breakfast", "Child care as an accessory use", "Home occupation"],
+  "standards": {
+   "max_units_per_lot": {"value": 4, "section": "5.2.1.1"},
+   "min_lot_area_m2": {"value": 500, "section": "5.3.1"},
+   "min_frontage_m": {"value": 15, "section": "5.3.1"},
+   "front_setback_m": {"value": 4.5, "section": "5.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.3.1"},
+   "side_setback_m": {"value": 1.2, "section": "5.3.1"},
+   "max_lot_coverage": {"value": 0.45, "section": "5.3.1"},
+   "max_height_m": {"value": 10, "section": "5.3.1"},
+   "parking_per_unit": {"value": 1, "section": "5.2.9.3"}
+  },
+  "notes": ["Four homes means one house plus up to three additional units, inside it or in up to two backyard buildings (s. 5.2.9.1, 5.2.9.2).", "A house with no additional unit needs 1.5 parking spaces instead of 1 (s. 4.6.1).", "An attached garage must be 7 m from the front lot line (s. 5.3.1). Without an attached garage or carport, one side yard must be 3 m (s. 5.3.3.2).", "A lot or house that already exists doesn't have to meet today's lot size, yard or coverage rules when units are added inside it, only the parking rule (s. 5.2.9.1)."],
+  "not_modelled": ["No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+ },
+ {
+  "code": "R3",
+  "name": "Residential Single Detached Dwelling Third Density",
+  "kind": "low",
+  "uses_section": "5.2.1",
+  "permitted_uses": ["Single detached dwelling", "Additional residential units", "Converted dwelling", "Boarding, lodging or rooming house (small)", "Group home", "Place of worship", "Bed and breakfast", "Child care as an accessory use", "Home occupation"],
+  "standards": {
+   "max_units_per_lot": {"value": 4, "section": "5.2.1.1"},
+   "min_lot_area_m2": {"value": 400, "section": "5.3.1"},
+   "min_frontage_m": {"value": 12, "section": "5.3.1"},
+   "front_setback_m": {"value": 4.5, "section": "5.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.3.1"},
+   "side_setback_m": {"value": 1.2, "section": "5.3.1"},
+   "max_lot_coverage": {"value": 0.45, "section": "5.3.1"},
+   "max_height_m": {"value": 10, "section": "5.3.1"},
+   "parking_per_unit": {"value": 1, "section": "5.2.9.3"}
+  },
+  "notes": ["Four homes means one house plus up to three additional units, inside it or in up to two backyard buildings (s. 5.2.9.1, 5.2.9.2).", "A house with no additional unit needs 1.5 parking spaces instead of 1 (s. 4.6.1).", "An attached garage must be 7 m from the front lot line (s. 5.3.1). Without an attached garage or carport, one side yard must be 3 m (s. 5.3.3.2).", "A lot or house that already exists doesn't have to meet today's lot size, yard or coverage rules when units are added inside it, only the parking rule (s. 5.2.9.1)."],
+  "not_modelled": ["No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+ },
+ {
+  "code": "R4",
+  "name": "Residential Single Detached Dwelling Fourth Density",
+  "kind": "low",
+  "uses_section": "5.2.1",
+  "permitted_uses": ["Single detached dwelling", "Additional residential units", "Converted dwelling", "Boarding, lodging or rooming house (small)", "Group home", "Place of worship", "Bed and breakfast", "Child care as an accessory use", "Home occupation"],
+  "standards": {
+   "max_units_per_lot": {"value": 4, "section": "5.2.1.1"},
+   "min_lot_area_m2": {"value": 335, "section": "5.3.1"},
+   "min_frontage_m": {"value": 10, "section": "5.3.1"},
+   "front_setback_m": {"value": 4.5, "section": "5.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.3.1"},
+   "side_setback_m": {"value": 1.2, "section": "5.3.1"},
+   "max_lot_coverage": {"value": 0.45, "section": "5.3.1"},
+   "max_height_m": {"value": 10, "section": "5.3.1"},
+   "parking_per_unit": {"value": 1, "section": "5.2.9.3"}
+  },
+  "notes": ["Four homes means one house plus up to three additional units, inside it or in up to two backyard buildings (s. 5.2.9.1, 5.2.9.2).", "A house with no additional unit needs 1.5 parking spaces instead of 1 (s. 4.6.1).", "An attached garage must be 7 m from the front lot line (s. 5.3.1). Without an attached garage or carport, one side yard must be 3 m (s. 5.3.3.2).", "A lot or house that already exists doesn't have to meet today's lot size, yard or coverage rules when units are added inside it, only the parking rule (s. 5.2.9.1)."],
+  "not_modelled": ["No more than 60% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+ },
+ {
+  "code": "RM1",
+  "name": "Residential Multiple Dwelling First Density",
+  "kind": "medium",
+  "uses_section": "5.2.1",
+  "permitted_uses": ["Semi-detached or duplex dwelling", "Additional residential units", "Single detached dwelling (existing only)", "Converted dwelling", "Boarding, lodging or rooming house (small)", "Child care", "Group home", "Place of worship", "Bed and breakfast", "Child care as an accessory use", "Home occupation"],
+  "standards": {
+   "max_units_per_lot": {"value": 4, "section": "5.2.1.1"},
+   "min_lot_area_m2": {"value": 600, "section": "5.3.1"},
+   "min_frontage_m": {"value": 18, "section": "5.3.1"},
+   "front_setback_m": {"value": 4.5, "section": "5.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.3.1"},
+   "side_setback_m": {"value": 1.2, "section": "5.3.1"},
+   "max_lot_coverage": {"value": 0.45, "section": "5.3.1"},
+   "max_height_m": {"value": 10, "section": "5.3.1"},
+   "parking_per_unit": {"value": 1, "section": "5.2.9.3"}
+  },
+  "notes": ["Each half of a semi can sit on its own lot of at least 300 m² and 9 m of frontage (s. 5.3.4.1). A duplex needs 560 m² and 17 m (s. 5.3.4.3).", "Up to four homes per lot, counting additional units (s. 5.2.9.1). Without an additional unit, parking is 1.5 spaces per home (s. 4.6.1).", "An attached garage must be 7 m from the front lot line (s. 5.3.1). Without an attached garage or carport, one side yard must be 3 m (s. 5.3.3.2).", "A lot or house that already exists doesn't have to meet today's lot size, yard or coverage rules when units are added inside it, only the parking rule (s. 5.2.9.1)."],
+  "not_modelled": ["No more than 60% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+ },
+ {
+  "code": "RM1-SS",
+  "name": "Residential Multiple Dwelling First Density, SS",
+  "kind": "medium",
+  "uses_section": "5.2.1",
+  "permitted_uses": ["Semi-detached or duplex dwelling", "Additional residential units", "Single detached dwelling", "Boarding, lodging or rooming house (small)", "Place of worship", "Bed and breakfast", "Child care as an accessory use", "Home occupation"],
+  "standards": {
+   "max_units_per_lot": {"value": 4, "section": "5.2.1.1"},
+   "min_lot_area_m2": {"value": 400, "section": "5.3.1"},
+   "min_frontage_m": {"value": 12, "section": "5.3.1"},
+   "front_setback_m": {"value": 4.5, "section": "5.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.3.1"},
+   "side_setback_m": {"value": 1.2, "section": "5.3.1"},
+   "max_lot_coverage": {"value": 0.45, "section": "5.3.1"},
+   "max_height_m": {"value": 10, "section": "5.3.1"},
+   "parking_per_unit": {"value": 1, "section": "5.2.9.3"}
+  },
+  "notes": ["Four homes means one house plus up to three additional units, inside it or in up to two backyard buildings (s. 5.2.9.1, 5.2.9.2).", "A house with no additional unit needs 1.5 parking spaces instead of 1 (s. 4.6.1).", "An attached garage must be 7 m from the front lot line (s. 5.3.1). Without an attached garage or carport, one side yard must be 3 m (s. 5.3.3.2).", "A lot or house that already exists doesn't have to meet today's lot size, yard or coverage rules when units are added inside it, only the parking rule (s. 5.2.9.1).", "Other lot sizes are set for a semi, 300 m² and 9 m per half (s. 5.3.4.1), and for a duplex, 560 m² and 17 m (s. 5.3.4.3)."],
+  "not_modelled": ["No more than 60% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+ },
+ {
+  "code": "RM2",
+  "name": "Residential Multiple Dwelling Second Density",
+  "kind": "medium",
+  "uses_section": "5.2.1",
+  "permitted_uses": ["Block, cluster, street or stacked townhouse", "Walk-up apartment", "Three or more unit dwelling", "Semi-detached or duplex dwelling (RM1 standards)", "Single detached dwelling (existing only)", "Additional residential units", "Converted dwelling", "Boarding, lodging or rooming house", "Assisted living facility", "Child care", "Dormitory", "Group home", "Library", "Place of worship", "Social services facility", "Bed and breakfast", "Home occupation"],
+  "standards": {
+   "min_lot_area_m2": {"value": 720, "section": "5.3.1"},
+   "min_frontage_m": {"value": 21, "section": "5.3.1"},
+   "front_setback_m": {"value": 7, "section": "5.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.3.1"},
+   "side_setback_m": {"value": 1.8, "section": "5.3.1"},
+   "min_landscaped": {"value": 0.35, "section": "5.3.1"},
+   "max_lot_coverage": {"value": 0.35, "section": "5.3.1"},
+   "max_fsi": {"value": 0.6, "section": "5.3.1"},
+   "max_height_m": {"value": 10, "section": "5.3.1"},
+   "parking_per_unit": {"value": 1.5, "section": "4.6.1"}
+  },
+  "notes": ["A semi or duplex here follows the RM1 standards instead (s. 5.2.3.1).", "Without a carport or attached garage, one side yard must be 3 m (s. 5.3.3.2).", "Parking drops to 1 space per home inside the Urban Growth Centre (s. 4.6.1)."],
+  "forms_label": "Building type",
+  "forms": [
+   {
+    "code": "RM2 walk-up",
+    "form": "Walk-up apartment",
+    "standards": {
+     "max_density_uph": {"value": 53, "section": "5.2.5.1"},
+     "max_storeys": {"value": 4, "section": "5.3.2"},
+     "max_height_m": {"value": 20, "section": "5.3.2"}
+    },
+    "not_modelled": ["Outdoor amenity area of 12 m² per home, in one place (s. 5.2.5.2)", "Internal private road at least 6.4 m wide (s. 5.2.5.2)", "Landscaped strip 7 m deep beside any ground-level secondary exit (s. 5.3.3.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)", "No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+   },
+   {
+    "code": "RM2 stacked",
+    "form": "Stacked townhouse",
+    "standards": {
+     "max_density_uph": {"value": 53, "section": "5.2.5.1"},
+     "max_storeys": {"value": 3, "section": "3.2 Townhouse Development, Stacked"}
+    },
+    "not_modelled": ["Outdoor amenity area of 12 m² per home, in one place (s. 5.2.5.2)", "Internal private road at least 6.4 m wide (s. 5.2.5.2)", "Landscaped strip 7 m deep beside any ground-level secondary exit (s. 5.3.3.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)", "No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+   },
+   {
+    "code": "RM2 block",
+    "form": "Block or cluster townhouse",
+    "standards": {
+     "max_density_uph": {"value": 40, "section": "5.2.5.1"}
+    },
+    "notes": ["Each home needs a driveway at least 6 m long (s. 5.2.5.2)."],
+    "not_modelled": ["Outdoor amenity area of 12 m² per home, in one place (s. 5.2.5.2)", "Internal private road at least 6.4 m wide (s. 5.2.5.2)", "Landscaped strip 7 m deep beside any ground-level secondary exit (s. 5.3.3.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)", "No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+   },
+   {
+    "code": "RM2 street",
+    "form": "Street townhouse",
+    "standards": {
+     "min_lot_area_m2": null,
+     "min_frontage_m": null,
+     "min_lot_area_per_unit_m2": {"value": 200, "section": "5.3.4.2"},
+     "min_frontage_per_unit_m": {"value": 6, "section": "5.3.4.2"},
+     "front_setback_m": {"value": 4.5, "section": "5.3.4.2"},
+     "max_lot_coverage": {"value": 0.45, "section": "5.3.4.2"}
+    },
+    "notes": ["No more than 8 townhouses in a row (s. 5.2.5.1). A townhouse on its own lot may add units, up to four homes per lot (s. 5.2.9.1). A garage must be 7 m from the front lot line (s. 5.3.1)."],
+    "not_modelled": ["Landscaped strip 7 m deep beside any ground-level secondary exit (s. 5.3.3.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)", "No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+   },
+   {
+    "code": "RM2 small",
+    "form": "Building with up to 4 homes",
+    "standards": {
+     "max_units_per_lot": {"value": 4, "section": "5.2.1.1"}
+    },
+    "notes": ["The bylaw allows up to four homes on any lot here (s. 5.2.1.1). It also permits a \"three or more unit dwelling\" without defining it or capping its density (s. 5.2.1), so a larger building may be arguable. Ask the City."],
+    "not_modelled": ["Landscaped strip 7 m deep beside any ground-level secondary exit (s. 5.3.3.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)", "No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+   }
+  ]
+ },
+ {
+  "code": "RM2-TH",
+  "name": "Residential Multiple Dwelling Second Density, Townhouse",
+  "kind": "medium",
+  "uses_section": "5.2.1",
+  "permitted_uses": ["Block, cluster or street townhouse", "Three or more unit dwelling", "Semi-detached or duplex dwelling (RM1 standards)", "Single detached dwelling (existing only)", "Additional residential units", "Converted dwelling", "Boarding, lodging or rooming house (small)", "Group home", "Place of worship", "Bed and breakfast", "Child care as an accessory use", "Home occupation"],
+  "standards": {
+   "min_lot_area_m2": {"value": 720, "section": "5.3.1"},
+   "min_frontage_m": {"value": 21, "section": "5.3.1"},
+   "front_setback_m": {"value": 7, "section": "5.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.3.1"},
+   "side_setback_m": {"value": 1.8, "section": "5.3.1"},
+   "min_landscaped": {"value": 0.35, "section": "5.3.1"},
+   "max_lot_coverage": {"value": 0.35, "section": "5.3.1"},
+   "max_fsi": {"value": 0.6, "section": "5.3.1"},
+   "max_height_m": {"value": 10, "section": "5.3.1"},
+   "parking_per_unit": {"value": 1.5, "section": "4.6.1"}
+  },
+  "notes": ["Stacked townhouses are not allowed here (s. 5.2.5.2). A semi or duplex follows the RM1 standards instead (s. 5.2.3.1).", "Without a carport or attached garage, one side yard must be 3 m (s. 5.3.3.2).", "Parking drops to 1 space per home inside the Urban Growth Centre (s. 4.6.1)."],
+  "forms_label": "Building type",
+  "forms": [
+   {
+    "code": "RM2-TH block",
+    "form": "Block or cluster townhouse",
+    "standards": {
+     "max_density_uph": {"value": 40, "section": "5.2.5.1"}
+    },
+    "notes": ["Each home needs a driveway at least 6 m long (s. 5.2.5.2)."],
+    "not_modelled": ["Outdoor amenity area of 12 m² per home, in one place (s. 5.2.5.2)", "Internal private road at least 6.4 m wide (s. 5.2.5.2)", "Landscaped strip 7 m deep beside any ground-level secondary exit (s. 5.3.3.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)", "No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+   },
+   {
+    "code": "RM2-TH street",
+    "form": "Street townhouse",
+    "standards": {
+     "min_lot_area_m2": null,
+     "min_frontage_m": null,
+     "min_lot_area_per_unit_m2": {"value": 200, "section": "5.3.4.2"},
+     "min_frontage_per_unit_m": {"value": 6, "section": "5.3.4.2"},
+     "front_setback_m": {"value": 4.5, "section": "5.3.4.2"},
+     "max_lot_coverage": {"value": 0.45, "section": "5.3.4.2"}
+    },
+    "notes": ["No more than 8 townhouses in a row (s. 5.2.5.1). A townhouse on its own lot may add units, up to four homes per lot (s. 5.2.9.1). A garage must be 7 m from the front lot line (s. 5.3.1).", "Each street townhouse needs a driveway at least 11 m long (s. 5.2.5.2)."],
+    "not_modelled": ["Landscaped strip 7 m deep beside any ground-level secondary exit (s. 5.3.3.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)", "No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+   },
+   {
+    "code": "RM2-TH small",
+    "form": "Building with up to 4 homes",
+    "standards": {
+     "max_units_per_lot": {"value": 4, "section": "5.2.1.1"}
+    },
+    "notes": ["The bylaw allows up to four homes on any lot here (s. 5.2.1.1). It also permits a \"three or more unit dwelling\" without defining it or capping its density (s. 5.2.1), so a larger building may be arguable. Ask the City."],
+    "not_modelled": ["Landscaped strip 7 m deep beside any ground-level secondary exit (s. 5.3.3.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)", "No more than 50% of the front yard can be driveway or parking (s. 5.3.6.1)"]
+   }
+  ]
+ },
+ {
+  "code": "RA1",
+  "name": "Residential Apartment Dwelling First Density",
+  "kind": "high",
+  "uses_section": "5.2.1",
+  "permitted_uses": ["Apartment dwelling", "Walk-up apartment", "Three or more unit dwelling (RM2 standards)", "Semi-detached, duplex or single detached dwelling (existing only)", "Converted dwelling", "Boarding, lodging or rooming house", "Assisted living facility", "Child care", "Dormitory", "Group home", "Library", "Place of worship", "Social services facility", "Bed and breakfast", "Home occupation"],
+  "standards": {
+   "min_lot_area_m2": {"value": 1100, "section": "5.3.1"},
+   "min_frontage_m": {"value": 24, "section": "5.3.1"},
+   "front_setback_m": {"value": 7, "section": "5.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.3.1"},
+   "side_setback_m": {"value": 5, "section": "5.3.1"},
+   "min_landscaped": {"value": 0.35, "section": "5.3.1"},
+   "max_lot_coverage": {"value": 0.35, "section": "5.3.1"},
+   "max_fsi": {"value": 1.0, "section": "5.3.1"},
+   "parking_per_unit": {"value": 1.5, "section": "4.6.1"},
+   "max_parking_coverage": {"value": 0.35, "section": "5.3.6.2"}
+  },
+  "notes": ["Parking drops to 1 space per home inside the Urban Growth Centre (s. 4.6.1).", "No more than 20% of the parking area can be in the front yard (s. 5.3.6.2)."],
+  "not_modelled": ["Landscaped strip 3 m wide along the side and rear lot lines, which parking can't use (s. 5.3.7.2)", "Landscaped strip 7 m deep beside any ground-level secondary exit (s. 5.3.3.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)"],
+  "forms_label": "Height class",
+  "forms": [
+   {
+    "code": "RA1-1",
+    "form": "RA1-1, up to 10 m",
+    "standards": {
+     "max_height_m": {"value": 10, "section": "5.3.2"},
+     "max_density_uph": {"value": 53, "section": "5.2.5.1"},
+     "max_parking_coverage": null
+    },
+    "notes": ["The bylaw defines an apartment building as four or more storeys (s. 3.2 Dwelling, Apartment). That rarely fits under 10 m, so this uses the walk-up limit of 53 homes per hectare (s. 5.2.5.1). Ask the City which applies."],
+    "not_modelled": ["Outdoor amenity area of 12 m² per home, in one place (s. 5.2.5.2)", "Internal private road at least 6.4 m wide (s. 5.2.5.2)"]
+   },
+   {
+    "code": "RA1-2",
+    "form": "RA1-2, up to 15 m",
+    "standards": {
+     "max_height_m": {"value": 15, "section": "5.3.2"}
+    },
+    "notes": ["A walk-up of four storeys or less is also capped at 53 homes per hectare (s. 5.2.5.1). The count here is for an apartment building, which the bylaw defines as four or more storeys, so a four-storey building could be read either way (s. 3.2 Dwelling, Apartment)."]
+   },
+   {
+    "code": "RA1-3",
+    "form": "RA1-3, up to 30 m",
+    "standards": {
+     "max_height_m": {"value": 30, "section": "5.3.2"}
+    },
+    "notes": ["A walk-up of four storeys or less is also capped at 53 homes per hectare (s. 5.2.5.1). The count here is for an apartment building, which the bylaw defines as four or more storeys, so a four-storey building could be read either way (s. 3.2 Dwelling, Apartment)."]
+   }
+  ]
+ },
+ {
+  "code": "RA2",
+  "name": "Residential Apartment Dwelling Second Density",
+  "kind": "high",
+  "uses_section": "5.2.1",
+  "permitted_uses": ["Apartment dwelling", "Walk-up apartment", "Three or more unit dwelling (RM2 standards)", "Semi-detached, duplex or single detached dwelling (existing only)", "Converted dwelling", "Boarding, lodging or rooming house", "Assisted living facility", "Child care", "Dormitory", "Group home", "Library", "Place of worship", "Social services facility", "Bed and breakfast", "Home occupation"],
+  "standards": {
+   "min_lot_area_m2": {"value": 1300, "section": "5.3.1"},
+   "min_frontage_m": {"value": 30, "section": "5.3.1"},
+   "front_setback_m": {"value": 7, "section": "5.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.3.1"},
+   "side_setback_m": {"value": 5, "section": "5.3.1"},
+   "min_landscaped": {"value": 0.35, "section": "5.3.1"},
+   "max_lot_coverage": {"value": 0.35, "section": "5.3.1"},
+   "max_fsi": {"value": 2.0, "section": "5.3.1"},
+   "parking_per_unit": {"value": 1.5, "section": "4.6.1"},
+   "max_parking_coverage": {"value": 0.35, "section": "5.3.6.2"}
+  },
+  "notes": ["Parking drops to 1 space per home inside the Urban Growth Centre (s. 4.6.1).", "No more than 20% of the parking area can be in the front yard (s. 5.3.6.2)."],
+  "not_modelled": ["Landscaped strip 3 m wide along the side and rear lot lines, which parking can't use (s. 5.3.7.2)", "Landscaped strip 7 m deep beside any ground-level secondary exit (s. 5.3.3.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)"],
+  "forms_label": "Height class",
+  "forms": [
+   {
+    "code": "RA2-1",
+    "form": "RA2-1, up to 30 m",
+    "standards": {
+     "max_height_m": {"value": 30, "section": "5.3.2"}
+    },
+    "notes": ["A walk-up of four storeys or less is also capped at 53 homes per hectare (s. 5.2.5.1). The count here is for an apartment building, which the bylaw defines as four or more storeys, so a four-storey building could be read either way (s. 3.2 Dwelling, Apartment)."]
+   },
+   {
+    "code": "RA2-2",
+    "form": "RA2-2, up to 45 m",
+    "standards": {
+     "max_height_m": {"value": 45, "section": "5.3.2"}
+    },
+    "notes": ["A walk-up of four storeys or less is also capped at 53 homes per hectare (s. 5.2.5.1). The count here is for an apartment building, which the bylaw defines as four or more storeys, so a four-storey building could be read either way (s. 3.2 Dwelling, Apartment)."]
+   }
+  ]
+ },
+ {
+  "code": "MU1",
+  "name": "Mixed Use Node",
+  "kind": "mixed",
+  "uses_section": "5.4.2.1",
+  "permitted_uses": ["Apartment dwelling", "Walk-up apartment", "Block, cluster or stacked townhouse", "Homes above or beside permitted commercial uses", "Group home", "Home occupation", "Commercial and institutional uses in Table 5.4.1"],
+  "standards": {
+   "front_setback_m": {"value": 1, "section": "5.4.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.4.3.1"},
+   "side_setback_m": {"value": 0, "section": "5.4.3.1"},
+   "parking_per_unit": {"value": 1, "section": "4.6.1"},
+   "max_parking_coverage": {"value": 0.35, "section": "5.4.4.1"},
+   "max_height_m": {"value": 25.5, "section": "5.4.3.1"}
+  },
+  "notes": ["The front yard is 1 m for 75% of the frontage and 5 m at most for the rest, or 3 m where homes face the street (s. 5.4.3.1, 5.4.3.2).", "The rear yard here assumes the lot backs onto a residential, open space or environmental zone. It is 1.5 m if it backs onto a street or lane (s. 5.4.3.1).", "The table sets no maximum for coverage, floor area or homes per hectare (s. 5.4.3.1).", "The ground floor must be 4.5 m high, and the building at least 10.5 m tall in MU1 or 7.5 m in MU2 (s. 5.4.3.1).", "A lot next to Highway 400 can't have homes (s. 5.4.2.6)."],
+  "not_modelled": ["Upper floors stepped back at 45 degrees: at the rear above 7.5 m, and at the front above 80% of the street allowance width (s. 5.4.3.1)", "Outdoor amenity area of 12 m² per home on lots with more than 4 homes (s. 5.4.2.2)", "Landscaped strip 3 m wide beside any residential zone except RA1 and RA2 (s. 5.4.4.0)", "Shops, services or institutions on at least half of the ground floor, which leaves less room for homes (s. 5.4.3.1)"]
+ },
+ {
+  "code": "MU2",
+  "name": "Mixed Use Corridor",
+  "kind": "mixed",
+  "uses_section": "5.4.2.1",
+  "permitted_uses": ["Apartment dwelling", "Walk-up apartment", "Block, cluster or stacked townhouse", "Homes above or beside permitted commercial uses", "Group home", "Home occupation", "Commercial and institutional uses in Table 5.4.1"],
+  "standards": {
+   "front_setback_m": {"value": 1, "section": "5.4.3.1"},
+   "rear_setback_m": {"value": 7, "section": "5.4.3.1"},
+   "side_setback_m": {"value": 0, "section": "5.4.3.1"},
+   "parking_per_unit": {"value": 1, "section": "4.6.1"},
+   "max_parking_coverage": {"value": 0.35, "section": "5.4.4.1"}
+  },
+  "notes": ["A side yard beside a street or lane is 3 m (s. 5.4.3.1).", "The rear yard here assumes the lot backs onto a residential, open space or environmental zone. It is 1.5 m if it backs onto a street or lane (s. 5.4.3.1).", "The table sets no maximum for coverage, floor area or homes per hectare (s. 5.4.3.1).", "The ground floor must be 4.5 m high, and the building at least 10.5 m tall in MU1 or 7.5 m in MU2 (s. 5.4.3.1).", "A lot next to Highway 400 can't have homes (s. 5.4.2.6)."],
+  "not_modelled": ["Upper floors stepped back at 45 degrees: at the rear above 7.5 m, and at the front above 80% of the street allowance width (s. 5.4.3.1)", "Outdoor amenity area of 12 m² per home on lots with more than 4 homes (s. 5.4.2.2)", "Landscaped strip 3 m wide beside any residential zone except RA1 and RA2 (s. 5.4.4.0)"],
+  "forms_label": "Ground floor",
+  "forms": [
+   {
+    "code": "MU2 homes",
+    "form": "Homes at street level",
+    "standards": {
+     "front_setback_m": {"value": 3, "section": "5.4.3.2"},
+     "max_height_m": {"value": 16.5, "section": "5.4.3.1"}
+    }
+   },
+   {
+    "code": "MU2 shops",
+    "form": "Shops or services at street level",
+    "standards": {
+     "max_height_m": {"value": 25.5, "section": "5.4.3.4"}
+    },
+    "not_modelled": ["Shops, services or institutions on at least half of the ground floor, which leaves less room for homes (s. 5.4.3.5)"]
+   }
+  ]
+ },
+ {
+  "code": "C1",
+  "name": "Central Area Commercial (downtown)",
+  "kind": "mixed",
+  "uses_section": "6.2.1",
+  "permitted_uses": ["Homes above or beside permitted commercial uses", "Apartment dwelling and other RA2 residential uses", "Group home", "Commercial and institutional uses in Table 6.2"],
+  "standards": {
+   "front_setback_m": {"value": 0, "section": "6.3.1"},
+   "rear_setback_m": {"value": 3, "section": "6.3.7.1"},
+   "side_setback_m": {"value": 3, "section": "6.3.7.1"},
+   "max_fsi": {"value": 6, "section": "6.3.1"},
+   "parking_per_unit": {"value": 1.5, "section": "4.6.1"},
+   "max_parking_coverage": {"value": 0.35, "section": "5.3.6.2"}
+  },
+  "notes": ["The 3 m side and rear yards are the landscaped strip an apartment building needs (s. 6.3.7.1). The table itself asks for none, except 6 m at the side and 7 m at the rear beside a residential zone (s. 6.3.1).", "Parking drops to 1 space per home inside the Urban Growth Centre (s. 4.6.1), and commercial space there needs none (s. 4.6.3.1).", "A lot next to Highway 400 can't have homes (s. 6.2.4)."],
+  "forms_label": "Height class",
+  "forms": [
+   {
+    "code": "C1 base",
+    "form": "Up to 15 m",
+    "standards": {
+     "max_height_m": {"value": 15, "section": "6.3.1"}
+    }
+   },
+   {
+    "code": "C1-1",
+    "form": "C1-1, up to 30 m",
+    "standards": {
+     "max_height_m": {"value": 30, "section": "6.3.2"}
+    },
+    "not_modelled": ["Building no taller than 10 m within 5 m of the street, except on Collier Street (s. 6.3.2)", "Commercial uses covering at least half of the lot, which leaves less room for homes (s. 6.3.2)"]
+   },
+   {
+    "code": "C1-2",
+    "form": "C1-2, up to 45 m",
+    "standards": {
+     "max_height_m": {"value": 45, "section": "6.3.2"}
+    },
+    "not_modelled": ["Building no taller than 10 m within 5 m of the street, except on Collier Street (s. 6.3.2)", "Commercial uses covering at least half of the lot, which leaves less room for homes (s. 6.3.2)"]
+   }
+  ]
+ },
+ {
+  "code": "R5",
+  "name": "Neighbourhood Residential (Salem and Hewitt's)",
+  "kind": "low",
+  "uses_section": "14.5.2",
+  "permitted_uses": ["Single detached dwelling", "Semi-detached or duplex dwelling", "Block, cluster or street townhouse", "Boarding, lodging or rooming house (small)", "Additional residential units", "Home occupation", "Group home", "Urban or village square", "Day nursery, place of worship and local convenience retail on major collector and arterial roads", "Bed and breakfast"],
+  "standards": {},
+  "notes": ["This zone applies only in the Salem and Hewitt's areas (s. 14.1).", "Duplexes and block or cluster townhouses are allowed too, but the table has no standards for them (s. 14.5.6). Ask the City.", "A garage or driveway needs 5.5 m between it and the street, or 0.6 m from a private lane (s. 14.5.10.2)."],
+  "forms_label": "Building type",
+  "forms": [
+   {
+    "code": "R5 single",
+    "form": "Single detached house",
+    "standards": {
+     "min_frontage_m": {"value": 9, "section": "14.5.6"},
+     "side_setback_m": {"value": 1.2, "section": "14.5.6"},
+     "side_setback_2_m": {"value": 0.6, "section": "14.5.6"},
+     "max_lot_coverage": {"value": 0.6, "section": "14.5.6"},
+     "front_setback_m": {"value": 3, "section": "14.5.6"},
+     "rear_setback_m": {"value": 5, "section": "14.5.6"},
+     "max_storeys": {"value": 3, "section": "14.5.6"},
+     "max_units_per_lot": {"value": 4, "section": "14.5.2.1"},
+     "parking_per_unit": {"value": 1, "section": "5.2.9.3"}
+    },
+    "notes": ["Four homes means one house plus up to three additional units (s. 5.2.9.1). With no additional unit it needs 1.5 parking spaces (s. 4.6.1)."]
+   },
+   {
+    "code": "R5 semi",
+    "form": "One half of a semi",
+    "standards": {
+     "min_frontage_m": {"value": 7.2, "section": "14.5.6"},
+     "side_setback_m": {"value": 1.2, "section": "14.5.6"},
+     "side_setback_2_m": {"value": 0, "section": "14.5.6"},
+     "max_lot_coverage": {"value": 0.6, "section": "14.5.6"},
+     "front_setback_m": {"value": 3, "section": "14.5.6"},
+     "rear_setback_m": {"value": 5, "section": "14.5.6"},
+     "max_storeys": {"value": 3, "section": "14.5.6"},
+     "max_units_per_lot": {"value": 4, "section": "14.5.2.1"},
+     "parking_per_unit": {"value": 1, "section": "5.2.9.3"}
+    },
+    "notes": ["Four homes means one half of a semi plus up to three additional units on its own lot (s. 5.2.9.1). With no additional unit it needs 1.5 parking spaces (s. 4.6.1)."]
+   },
+   {
+    "code": "R5 townhouse",
+    "form": "Street townhouse",
+    "standards": {
+     "min_frontage_per_unit_m": {"value": 4.5, "section": "14.5.6"},
+     "side_setback_m": {"value": 1.2, "section": "14.5.6"},
+     "max_lot_coverage": {"value": 0.7, "section": "14.5.6"},
+     "front_setback_m": {"value": 3, "section": "14.5.6"},
+     "rear_setback_m": {"value": 5, "section": "14.5.6"},
+     "max_storeys": {"value": 3, "section": "14.5.6"},
+     "parking_per_unit": {"value": 1.5, "section": "4.6.1"}
+    },
+    "notes": ["The 1.2 m side yard applies at each end of a row, and a row can have at most 8 homes (s. 14.5.6).", "A townhouse on its own lot may add units, up to four homes per lot (s. 14.5.2.1)."]
+   }
+  ]
+ },
+ {
+  "code": "RM3",
+  "name": "Neighbourhood Residential Multiple (Salem and Hewitt's)",
+  "kind": "medium",
+  "uses_section": "14.5.2",
+  "permitted_uses": ["Three or more unit dwelling", "Back-to-back, block, cluster, street or stacked townhouse", "Walk-up apartment", "Apartment dwelling", "Boarding, lodging or rooming house", "Additional residential units", "Day nursery", "Home occupation", "Social services facility", "Dormitory", "Group home", "Library", "Assisted living facility", "Place of worship", "Local convenience retail", "Urban or village square", "Bed and breakfast"],
+  "standards": {
+   "front_setback_m": {"value": 3, "section": "14.5.6"},
+   "rear_setback_m": {"value": 5, "section": "14.5.6"},
+   "parking_per_unit": {"value": 1.5, "section": "4.6.1"}
+  },
+  "notes": ["This zone applies only in the Salem and Hewitt's areas (s. 14.1).", "A building of up to four homes is allowed too (s. 14.5.2.1), but the table has no standards for it (s. 14.5.6). Ask the City.", "A garage or driveway needs 5.5 m between it and the street, or 0.6 m from a private lane (s. 14.5.10.2)."],
+  "forms_label": "Building type",
+  "forms": [
+   {
+    "code": "RM3 apartment",
+    "form": "Apartment building",
+    "standards": {
+     "min_frontage_m": {"value": 24, "section": "14.5.6"},
+     "side_setback_m": {"value": 5, "section": "14.5.6"},
+     "min_landscaped": {"value": 0.25, "section": "14.5.6"},
+     "max_lot_coverage": {"value": 0.5, "section": "14.5.6"},
+     "max_fsi": {"value": 2.5, "section": "14.5.6"},
+     "max_storeys": {"value": 12, "section": "14.5.6"},
+     "max_parking_coverage": {"value": 0.4, "section": "14.5.10.1"}
+    },
+    "not_modelled": ["General amenity area of 10 m² per home (s. 14.5.6)", "Landscaped strip 3 m wide along the side and rear lot lines, which parking can't use (s. 5.3.7.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)"]
+   },
+   {
+    "code": "RM3 walk-up",
+    "form": "Walk-up apartment",
+    "standards": {
+     "min_frontage_m": {"value": 18, "section": "14.5.6"},
+     "side_setback_m": {"value": 1.2, "section": "14.5.6"},
+     "min_landscaped": {"value": 0.25, "section": "14.5.6"},
+     "max_lot_coverage": {"value": 0.5, "section": "14.5.6"},
+     "max_fsi": {"value": 2.5, "section": "14.5.6"},
+     "max_storeys": {"value": 4, "section": "14.5.6"}
+    },
+    "notes": ["A side yard is 5 m where balconies or terraces face it (s. 14.5.6)."],
+    "not_modelled": ["General amenity area of 10 m² per home (s. 14.5.6)", "Internal private road at least 6.4 m wide (s. 5.2.5.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)"]
+   },
+   {
+    "code": "RM3 block",
+    "form": "Block, cluster or stacked townhouse",
+    "standards": {
+     "min_frontage_m": {"value": 11, "section": "14.5.6"},
+     "side_setback_m": {"value": 1.2, "section": "14.5.6"},
+     "min_landscaped": {"value": 0.25, "section": "14.5.6"},
+     "max_lot_coverage": {"value": 0.5, "section": "14.5.6"},
+     "max_fsi": {"value": 2.5, "section": "14.5.6"},
+     "max_storeys": {"value": 3, "section": "14.5.6"}
+    },
+    "notes": ["The 1.2 m side yard applies at each end of a row, and a row can have at most 8 homes (s. 14.5.6).", "The 11 m frontage is read as per lot. At least one property-specific approval sets it per home instead (s. 13.1.300). Ask the City."],
+    "not_modelled": ["General amenity area of 10 m² per home (s. 14.5.6)", "Internal private road at least 6.4 m wide (s. 5.2.5.2)", "Landscaped strip 3 m wide wherever a parking area of more than 4 spaces meets a residential lot (s. 5.3.7.1)"]
+   },
+   {
+    "code": "RM3 back-to-back",
+    "form": "Back-to-back townhouse",
+    "standards": {
+     "min_frontage_per_unit_m": {"value": 5.5, "section": "14.5.6"},
+     "side_setback_m": {"value": 1.2, "section": "14.5.6"},
+     "max_fsi": {"value": 2.5, "section": "14.5.6"},
+     "max_storeys": {"value": 3, "section": "14.5.6"}
+    },
+    "notes": ["The 1.2 m side yard applies at each end of a row, and a row can have at most 8 homes (s. 14.5.6).", "The rear yard does not apply where homes share a rear wall across a lot line (s. 14.5.6).", "The count is for homes facing the front street only. Homes at the back need their own street or lane, which could double it."]
+   },
+   {
+    "code": "RM3 street",
+    "form": "Street townhouse",
+    "standards": {
+     "min_frontage_per_unit_m": {"value": 4.5, "section": "14.5.6"},
+     "side_setback_m": {"value": 1.2, "section": "14.5.6"},
+     "max_lot_coverage": {"value": 0.7, "section": "14.5.6"},
+     "front_setback_m": {"value": 3, "section": "14.5.6"},
+     "rear_setback_m": {"value": 5, "section": "14.5.6"},
+     "max_storeys": {"value": 3, "section": "14.5.6"},
+     "parking_per_unit": {"value": 1.5, "section": "4.6.1"}
+    },
+    "notes": ["Follows the R5 street townhouse standards (s. 14.5.6).", "The 1.2 m side yard applies at each end of a row, and a row can have at most 8 homes (s. 14.5.6).", "A townhouse on its own lot may add units, up to four homes per lot (s. 14.5.2.1)."]
+   }
+  ]
+ },
+ {
+  "code": "NMU",
+  "name": "Neighbourhood Mixed Use (Salem and Hewitt's)",
+  "kind": "mixed",
+  "uses_section": "14.6.2",
+  "permitted_uses": ["Apartment dwelling", "Walk-up apartment", "Block, cluster or stacked townhouse", "Back-to-back or street townhouse", "Homes above or beside permitted commercial uses", "Group home", "Home occupation", "Commercial and institutional uses in Table 5.4.1"],
+  "standards": {
+   "front_setback_m": {"value": 3, "section": "5.4.3.2"},
+   "max_fsi": {"value": 2.5, "section": "14.6.3.2"},
+   "parking_per_unit": {"value": 1, "section": "4.6.1"},
+   "max_parking_coverage": {"value": 0.35, "section": "5.4.4.1"}
+  },
+  "notes": ["This zone applies only in the Salem and Hewitt's areas (s. 14.1).", "The front yard is 0 m where shops or services face the street (s. 14.6.3.2).", "There are minimums too: 3 storeys for homes, a floor space index of 0.5 and, on homes-only sites, 50 homes per hectare, each with local exceptions (s. 14.6.3.2).", "Back-to-back townhouses follow the RM3 standards instead (s. 14.6.4).", "A lot next to Highway 400 can't have homes (s. 5.4.2.6).", "The side and rear yards here assume the lot backs onto a residential, open space or environmental zone. Beside a street or lane they are 1.5 m (s. 14.6.3.2)."],
+  "not_modelled": ["No more than half of the frontage can have buildings within 5 m of the front lot line (s. 14.6.3.2)", "Outdoor amenity area of 12 m² per home on lots with more than 4 homes (s. 5.4.2.2)", "Shops, services or institutions on at least half of the ground floor, which leaves less room for homes (s. 5.4.3.5), if the ground floor is not all homes"],
+  "forms_label": "Height",
+  "forms": [
+   {
+    "code": "NMU high",
+    "form": "5 to 12 storeys",
+    "standards": {
+     "side_setback_m": {"value": 5, "section": "14.6.3.2"},
+     "rear_setback_m": {"value": 5, "section": "14.6.3.2"},
+     "max_storeys": {"value": 12, "section": "14.6.3.2"}
+    },
+    "not_modelled": ["Upper floors stepped back at 45 degrees above 80% of the street allowance width, for buildings over six storeys and for five or six storeys within 3 m of the lot line (s. 14.6.3.2)"]
+   },
+   {
+    "code": "NMU low",
+    "form": "Up to 4 storeys",
+    "standards": {
+     "side_setback_m": {"value": 1.2, "section": "14.6.3.2"},
+     "rear_setback_m": {"value": 1.2, "section": "14.6.3.2"},
+     "max_storeys": {"value": 4, "section": "14.6.3.2"}
+    }
+   }
+  ]
+ }
+]

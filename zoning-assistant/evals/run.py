@@ -1,6 +1,7 @@
 """Golden-question eval.
 
     python -m evals.run           retrieval only: free, no credentials
+    python -m evals.run --slug barrie --set barrie-heldout    questions search was not tuned on, retrieval only
     python -m evals.run --ai      full answers: calls the Claude API and costs money
 """
 import argparse
@@ -19,10 +20,11 @@ def has(text, options):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--slug", default="sampleton")
+    ap.add_argument("--set", help="question file in evals/, if not the municipality's own")
     ap.add_argument("--ai", action="store_true")
     args = ap.parse_args()
     bylaw = load(args.slug)
-    cases = json.loads((Path(__file__).parent / f"{args.slug}.json").read_text(encoding="utf-8"))
+    cases = json.loads((Path(__file__).parent / f"{args.set or args.slug}.json").read_text(encoding="utf-8"))
     if not args.ai:
         cases = [c for c in cases if c["section"]]
         ranks = []
