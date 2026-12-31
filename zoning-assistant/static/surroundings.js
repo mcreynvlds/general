@@ -1,6 +1,6 @@
-// Real buildings and streets for the 3D view, read from plain GeoJSON with OpenStreetMap-style tags.
-// Also reads most city open data exports: any outline with a height or storeys field will do.
-// Positions are metres east and north of the middle of the file. Nothing here touches the zoning maths.
+// Real buildings and streets for the 3D view, from a city's own tiles (see app/fetch_map.py) or a GeoJSON file.
+// Reads OpenStreetMap-style tags and most city open data exports: any outline with a height or storeys field will do.
+// Positions are metres east and north of the middle of the map. Nothing here touches the zoning maths.
 (function (root) {
   const ROAD = {motorway: 22, trunk: 16, primary: 15, secondary: 13, tertiary: 10, residential: 8, unclassified: 8, living_street: 7, service: 5, unknown: 5, road: 8};
   const MINOR = new Set(["service", "unknown"]), SKIP = /^(footway|path|cycleway|steps|track|pedestrian|corridor|proposed|construction|bridleway|platform|raceway)$/;
@@ -43,13 +43,68 @@
       }
     }
     if (!out.buildings.length) throw Error("This file has no building outlines in it.");
-    // Keep what is near the middle, so one huge file can't stall the page.
-    const near = out.buildings.map(b => [Math.hypot(...b.at), b]).sort((a, b) => a[0] - b[0]), keep = near.filter(x => x[0] <= REACH).slice(0, MOST);
-    out.dropped = near.length - keep.length; out.buildings = keep.map(x => x[1]); out.guessed = out.buildings.filter(b => !b.known).length;
-    if (!keep.length) throw Error("The buildings in this file are too far apart to show around one lot.");
-    out.streets = out.streets.filter(s => s.pts.some(p => Math.hypot(...p) < REACH + 200));
-    out.names = [...new Set(out.streets.filter(s => !s.minor && s.name && s.pts.some(p => Math.hypot(...p) < Math.min(650, keep.at(-1)[0] * .75))).map(s => s.name))].sort();
+    if (!trim(out)) throw Error("The buildings in this file are too far apart to show around one lot.");
     return out;
+  }
+  // Keep what is near the middle, so one huge file can't stall the page.
+  function trim(out, reach = REACH) {
+    const near = out.buildings.map(b => [Math.hypot(...b.at), b]).sort((a, b) => a[0] - b[0]), keep = near.filter(x => x[0] <= reach).slice(0, MOST);
+    out.dropped = near.length - keep.length; out.buildings = keep.map(x => x[1]); out.guessed = out.buildings.filter(b => !b.known).length;
+    out.streets = out.streets.filter(s => s.pts.some(p => Math.hypot(...p) < reach + 200));
+    const far = keep.length ? Math.min(650, keep.at(-1)[0] * .75) : 650;
+    out.names = [...new Set(out.streets.filter(s => !s.minor && s.name && s.pts.some(p => Math.hypot(...p) < far)).map(s => s.name))].sort();
+    return keep.length;
+  }
+
+  // The names of a city's tiles within reach of a point. Positions in a city are metres from its own centre.
+  const around = (city, [x, y], reach = REACH) => city.tiles.filter(n => {const [i, j] = n.split("_").map(v => v * city.tile), c = city.tile; return Math.hypot(Math.max(i - x, 0, x - i - c), Math.max(j - y, 0, y - j - c)) < reach});
+  // One map around a point, from [name, tile] pairs. Steps in a line are decimetres from the point before.
+  function join(city, tiles, at) {
+    const out = {name: city.name, credit: city.credit, lat: city.center[1] + at[1] / 110540, at, buildings: [], streets: [], water: [], parks: [], beach: [], creeks: [], rails: [], trees: []}, seen = new Set();
+    for (const [name, t] of tiles) {
+      const [i, j] = name.split("_").map(v => v * city.tile), ox = i - at[0], oy = j - at[1];
+      const line = l => {const r = []; let x = 0, y = 0; for (let k = 0; k < l.length; k += 2) {x += l[k]; y += l[k + 1]; r.push([ox + x / 10, oy + y / 10])} return r}, once = k => !seen.has(k) && seen.add(k);
+      for (const [h, ...r] of t.b || []) {const rings = r.map(line); out.buildings.push({rings, at: mid(rings[0]), h: Math.min(h / 10 || GUESS, 500), known: h > 0})}
+      for (const [k, cls, n, l] of t.r || []) if (once(k)) out.streets.push({name: t.names[n], w: ROAD[cls] || 8, minor: MINOR.has(cls), pts: line(l)});
+      for (const [k, l] of t.l || []) if (once(k)) out.rails.push(line(l));
+      for (const [k, to] of [["w", "water"], ["p", "parks"], ["s", "beach"]]) for (const r of t[k] || []) out[to].push(r.map(line));
+      for (const l of t.c || []) out.creeks.push(line(l)); for (const l of t.t || []) out.trees.push(line(l)[0]);
+    }
+    trim(out, 1000); return out;
+  }
+  const within = (city, p) => city.limits.some(r => inside(unstep(r[0]), ...p) && !r.slice(1).some(h => inside(unstep(h), ...p)));
+  const unstep = l => {const r = []; let x = 0, y = 0; for (let k = 0; k < l.length; k += 2) {x += l[k]; y += l[k + 1]; r.push([x / 10, y / 10])} return r};
+
+  // Address search. Every way of writing a street, "St Vincent St." or "saint vincent street", comes down to one form.
+  const SHORT = {street: "st", saint: "st", avenue: "ave", av: "ave", road: "rd", drive: "dr", crescent: "cres", cr: "cres", court: "crt", ct: "crt", boulevard: "blvd", place: "pl", terrace: "terr", ter: "terr", square: "sq", circle: "cir", circ: "cir", parkway: "pkwy", pky: "pkwy", heights: "hts", gardens: "gdns", highway: "hwy", trail: "trl", tr: "trl", ln: "lane", north: "n", south: "s", east: "e", west: "w"};
+  const short = w => SHORT[w] || w, words = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f.']/g, "").split(/[^a-z0-9/]+/).filter(Boolean);
+  // book is {street: [[number, x, y], ...]}. Returns the best few places, each with exact: true when the number is on file.
+  function find(book, text, most = 6) {
+    let t = text.trim().replace(/^(unit|suite|apt|apartment|#)\s*[\w-]+[\s,-]+(?=\d)/i, "").replace(/^[a-z]?\d+[a-z]?\s*-\s*(?=\d)/i, "").split(",")[0].replace(/(\S\s+\S.*?)\s+barrie\b.*$/i, "$1");
+    const [, no, tail = "", rest] = t.match(/^(\d+)\s?([a-z]?|\d\/\d)\s+(.*)$/i) || [, "", "", t], q = words(rest), out = [];
+    if (!q.length) return out;
+    const hits = [];
+    for (const s in book) {
+      const w = words(s); let i = 0, first = 0, full = 0;
+      // Words must come in order. Each may be cut short, so results show while someone is still typing.
+      const ok = q.every((x, k) => {while (i < w.length && !(short(w[i]) === short(x) || w[i].startsWith(x))) i++; if (!k) first = i; if (short(w[i] || "") === short(x)) full++; return i++ < w.length});
+      if (ok) hits.push([first * 4 + (w.length - full), s]);
+    }
+    hits.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
+    const n = no + (/\//.test(tail) ? " " + tail : tail.toUpperCase()), add = (s, [k, x, y], exact) => out.length < most && out.push({label: `${k} ${s}`, street: s, number: k, at: [x, y], exact});
+    if (!no) {for (const [, s] of hits.slice(0, most)) out.push({label: s, street: s, number: "", at: book[s][book[s].length >> 1].slice(1), exact: true}); return out}
+    for (const [, s] of hits) {const a = book[s].find(a => a[0] === n); if (a) add(s, a, true)}
+    const exact = out.length;
+    for (const [, s] of hits.slice(0, 4)) for (const a of book[s]) if (a[0] !== n && a[0].startsWith(no)) add(s, a, false);
+    // Nothing starts with that number: offer the closest ones on the same side of the street.
+    if (!exact && !out.length) for (const [, s] of hits.slice(0, 3)) for (const a of book[s].map(a => [Math.abs(parseInt(a[0]) - no) + (parseInt(a[0]) - no & 1 ? 9 : 0), a]).sort((a, b) => a[0] - b[0]).slice(0, 3)) add(s, a[1], false);
+    return out;
+  }
+  // The address nearest a point, on that street if it has any close by.
+  function closest(book, at, street) {
+    let best = null, low = 60;
+    for (const s of book[street] ? [street] : []) for (const [n, x, y] of book[s]) {const d = Math.hypot(x - at[0], y - at[1]); if (d < low) {low = d; best = {label: `${n} ${s}`, number: n, street: s, away: d}}}
+    return best;
   }
 
   // The lot's own axes: x along the street, z out towards it, 0 at the middle of the front lot line.
@@ -93,15 +148,15 @@
     }
     return best;
   }
-  // The lot on the side of the nearest street that was pointed at.
-  function nearest(map, at) {
-    let best = null, low = Infinity;
-    for (const s of map.streets) if (!s.minor) for (let i = 0; i + 1 < s.pts.length; i++) {
+  // The lot on the side of the nearest street that a point is on. With a street name, that street comes first.
+  function nearest(map, at, name) {
+    let best = null, low = Infinity; const key = name && words(name).map(short).join(" ");
+    for (const s of map.streets) if (key ? words(s.name).map(short).join(" ") === key : !s.minor) for (let i = 0; i + 1 < s.pts.length; i++) {
       const [a, b] = [s.pts[i], s.pts[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / q)), e = at[0] - a[0] - dx * t, n = at[1] - a[1] - dy * t, r = Math.hypot(e, n);
       if (r < low) {low = r; best = facing(s, i, t, dx * n - dy * e > 0 ? 1 : -1)}
     }
-    return low < 120 ? best : null;
+    return low < 120 ? best : name ? nearest(map, at) : null;
   }
-  root.Surroundings = {parse, along, nearest, onLot, toLot, touches, area};
+  root.Surroundings = {parse, around, join, within, find, closest, along, nearest, onLot, toLot, touches, area};
   if (typeof module !== "undefined") module.exports = root.Surroundings;
 })(typeof self !== "undefined" ? self : globalThis);

@@ -6,8 +6,8 @@ window.Model = (() => {
   // A plain white or charcoal city, so the orange building is the one thing with colour.
   const LIGHT = {bg: "#eeedeb", ground: "#f3f2f0", block: "#ffffff", roof: "#fbfaf9", road: "#e2e0dc", walk: "#f7f6f4", mark: "#fbfbfa", lawn: "#dfe6d3", park: "#e3ead9", sand: "#efe8da", water: "#cfe0ea", pave: "#e6e4e0", line: "#a5a29c", edge: "#b9b6b0", clad: "#ff7434", clad2: "#ec5c1c", slab: "#fff0e6", glass: "#6b2a10", slate: "#c94a12", tree: "#b9cba2", tree2: "#cbd9b8", trunk: "#a39a8d", ink: "#141414", accent: "#ff5a14", bad: "#d13a22", car: "#ffffff", sun: 2.45, sky: 1.95, low: "#c9c6c0"};
   const DARK = {bg: "#0e0e10", ground: "#19191c", block: "#36363b", roof: "#3e3e44", road: "#101012", walk: "#222226", mark: "#3a3a40", lawn: "#28321f", park: "#20281a", sand: "#2f2b22", water: "#152a38", pave: "#2a2a2e", line: "#66646a", edge: "#1a1a1d", clad: "#ff7434", clad2: "#ec5c1c", slab: "#ffe4d4", glass: "#4a1c0a", slate: "#c94a12", tree: "#56664c", tree2: "#495741", trunk: "#5c554c", ink: "#f5f4f2", accent: "#ff8b57", bad: "#ff7a63", car: "#7d7b80", sun: 2.6, sky: 1.25, low: "#3a3a3d"};
-  let P = LIGHT, renderer, scene, cam, sun, hemi, host, layer, hooks, root, south, handle, raf = 0, last = 0, data = null;
-  let safe = [0, 0], side = 0, floats = [], frozen = false, zoom = 1, frame = {r: 40, t: null, box: [-15, 0, -40, 15, 12, 0]}, view = "3d", light = {day: "sep", hour: 14.5}, show = {envelope: true, context: true};
+  let P = LIGHT, renderer, scene, cam, sun, hemi, host, layer, hooks, root, south, mine = null, carry = null, handle, raf = 0, last = 0, data = null;
+  let safe = [0, 0], pan = [0, 0], floats = [], frozen = false, zoom = 1, frame = {r: 40, t: null, box: [-15, 0, -40, 15, 12, 0]}, view = "3d", light = {day: "sep", hour: 14.5}, show = {envelope: true, context: true};
   const VIEWS = {"3d": {az: 34, el: 29, fov: 26}, plan: {az: 0, el: 89.9, fov: 6}, street: {az: 0, el: 5, fov: 22}};
   const cur = {az: 48, el: 40, fov: 26, r: 60, x: 0, y: 4, z: -20}, goal = {...cur};
   const still = matchMedia("(prefers-reduced-motion:reduce)");
@@ -16,9 +16,11 @@ window.Model = (() => {
 
   // Downtown has towers. One that stands between the camera and the lot is drawn as a low footprint, so zooming in
   // never ends up inside it. Each building carries [x, z, radius, height]; the same sum runs here and on the graphics card.
-  const eye = V(0, 100, 0), at = V(0, 0, -20), span = {value: 30}, LOW = `
-uniform vec3 uEye; uniform vec3 uAt; uniform float uSpan; attribute vec4 plot;
+  const eye = V(0, 100, 0), at = V(0, 0, -20), span = {value: 30}, lot = {value: new T.Vector4()}, size = {value: new T.Vector2()}, LOW = `
+uniform vec3 uEye; uniform vec3 uAt; uniform float uSpan; uniform vec4 uLot; uniform vec2 uSize; attribute vec4 plot;
 float lowered(vec4 b) {
+  // Where the building is being dragged to, whatever stands there makes room.
+  vec2 o = b.xy - uLot.xy; if (abs(dot(o, uLot.zw)) < uSize.x && abs(dot(o, vec2(-uLot.w, uLot.z))) < uSize.y) return 1.;
   vec2 d = uAt.xz - uEye.xz; float L = max(length(d), 1.); vec2 u = d / L, q = b.xy - uEye.xz;
   float along = dot(q, u), t = clamp(along / L, 0., 1.), wide = mix(.08 * L + 4., uSpan, t);
   float across = 1. - smoothstep(wide + b.z * .5, wide + b.z + 3., abs(dot(q, vec2(-u.y, u.x))));
@@ -27,15 +29,9 @@ float lowered(vec4 b) {
   return across * before * smoothstep(-2., 3., b.w - sight);
 }
 `;
-  const step = (a, b, x) => {const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)};
-  function lowered([x, z, r, h]) {
-    const L = Math.max(1, Math.hypot(at.x - eye.x, at.z - eye.z)), ux = (at.x - eye.x) / L, uz = (at.z - eye.z) / L, qx = x - eye.x, qz = z - eye.z, S = span.value;
-    const along = qx * ux + qz * uz, t = Math.min(1, Math.max(0, along / L)), wide = (.08 * L + 4) * (1 - t) + S * t, sight = eye.y * (1 - Math.min(1, Math.max(0, along / Math.max(L - S * .5, 1))));
-    return (1 - step(wide + r * .5, wide + r + 3, Math.abs(qz * ux - qx * uz))) * (1 - step(L - S - r * .6 - 6, L - S * .7, along)) * step(-2, 3, h - sight);
-  }
   function lowers(m) {
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, {uEye: {value: eye}, uAt: {value: at}, uSpan: span});
+      Object.assign(s.uniforms, {uEye: {value: eye}, uAt: {value: at}, uSpan: span, uLot: lot, uSize: size});
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>" + LOW).replace("#include <project_vertex>",
         "float keep = mix(1., .5 / max(plot.w, .5), lowered(plot)); vec4 mvPosition = modelViewMatrix * vec4(transformed.x, transformed.y * keep, transformed.z, 1.); gl_Position = projectionMatrix * mvPosition;");
     };
@@ -256,12 +252,12 @@ float lowered(vec4 b) {
   function clear() {
     tags.forEach(t => t.e.remove()); tags = []; if (kept) {kept.g.removeFromParent(); kept.s.removeFromParent()}
     for (const o of [root, south]) if (o) {scene.remove(o); drop(o)}
-    root = new T.Group(); south = new T.Group(); scene.add(root, south);
+    mine = null; carry = null; size.value.set(0, 0); root = new T.Group(); south = new T.Group(); scene.add(root, south);
   }
 
   function site(s) {
-    const g = root, {w, d, fs, rs, ss, ss2} = s, L = new Mesher(), F = new Mesher(), t = [], b = s.b, right = w / 2;
-    const curb = s.real ? s.real.place.curb : 2.6;
+    const g = mine = new T.Group(), {w, d, fs, rs, ss, ss2} = s, L = new Mesher(), F = new Mesher(), t = [], b = s.b, right = w / 2;
+    const curb = s.real ? s.real.place.curb : 2.6; root.add(g);
     if (s.real) real(s.real); else if (s.wait) {const G = new Mesher(); G.flat(-320, -320, 320, 320, 0, P.ground); G.into(g, {cast: false, under: 1})} else district(root, south, w / 2, Math.max(d, 34));
     F.flat(-w / 2, -d, w / 2, 0, .1, P.lawn);
     // Landscaped strips come off first: parking and its lane stay inside them.
@@ -297,7 +293,7 @@ float lowered(vec4 b) {
     const y = .3, zf = 1.4, xr = w / 2 + 1.6;
     g.add(lines([-w / 2, y, zf, w / 2, y, zf, -w / 2, y, zf - .8, -w / 2, y, zf + .8, w / 2, y, zf - .8, w / 2, y, zf + .8, xr, y, -d, xr, y, 0, xr - .8, y, -d, xr + .8, y, -d, xr - .8, y, 0, xr + .8, y, 0], P.ink, {over: true, opacity: .85}));
     label(0, y, zf, s.wText, "dim"); label(xr, y, -d / 2, s.dText, "dim"); if (b) label((b.x0 + b.x1) / 2, b.top + 1.2, (b.z0 + b.z1) / 2, s.text, "sub");
-    if (s.real?.place.street) label(0, .1, s.real.place.off, s.real.place.street, "dim");
+    if (s.real?.place.street) {label(0, .1, s.real.place.off, s.real.place.street, "dim"); tags.at(-1).street = true}
     tags.sort((p, q) => q.e.matches(".sub") - p.e.matches(".sub"));
     const top = Math.max(b?.top ?? 0, show.envelope ? s.maxH || 0 : 0, 5);
     return {r: Math.max(20, Math.hypot(w + 6, d + 8) * .53, top * 1.15), t: [0, top * .34, -d / 2 + 1], box: [-w / 2 - 1, 0, -d - 1, w / 2 + 3, top, 3], drawn};
@@ -326,7 +322,7 @@ float lowered(vec4 b) {
   const sharp = () => renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1, Math.max(1, Math.sqrt(4.5e6 / Math.max(1, host.clientWidth * host.clientHeight)))));
   // Where the overlaid controls sit, so framing and labels can avoid them.
   function measure() {
-    const s = host.getBoundingClientRect(), rs = hooks.floats().map(e => e.getBoundingClientRect()).filter(r => r.width), mid = s.top + s.height / 2; side = hooks.side();
+    const s = host.getBoundingClientRect(), rs = hooks.floats().map(e => e.getBoundingClientRect()).filter(r => r.width), mid = s.top + s.height / 2;
     floats = rs.map(r => [(r.left + r.right) / 2 - s.left, (r.top + r.bottom) / 2 - s.top, r.width / 2 + 2, r.height / 2 + 2]);
     // Large screens frame the lot below the toolbar; on phones only its corners reach up beside it.
     const small = s.width < 560 || s.height < 340; safe = [small ? 46 : 26 + Math.max(0, ...rs.filter(r => r.bottom < mid).map(r => Math.min(r.bottom - s.top, 78))), (small ? 4 : 12) + Math.max(0, ...rs.filter(r => r.top > mid).map(r => s.bottom - r.top))];
@@ -339,10 +335,10 @@ float lowered(vec4 b) {
   }
   function aim() {
     const v = VIEWS[view]; const [x0, y0, z0, x1, y1, z1] = frame.box, t = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half = Math.tan(v.fov * Math.PI / 360);
-    Object.assign(goal, {fov: v.fov, x: t[0], y: t[1], z: t[2]});
+    Object.assign(goal, {fov: v.fov, x: t[0] + pan[0], y: t[1], z: t[2] + pan[1]});
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     // Nearest distance at which every corner of the box lands clear of the controls.
-    const a = goal.az * Math.PI / 180, e = goal.el * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), tv = half * (h - safe[0] - safe[1]) / h, th = half * (w - side - (w < 560 ? 28 : 56)) / h;
+    const a = goal.az * Math.PI / 180, e = goal.el * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), tv = half * (h - safe[0] - safe[1]) / h, th = half * (w - (w < 560 ? 28 : 56)) / h;
     let D = 0;
     for (const x of [x0 - t[0], x1 - t[0]]) for (const y of [y0 - t[1], y1 - t[1]]) for (const z of [z0 - t[2], z1 - t[2]]) {
       const near = x * sa * ce + y * se + z * ca * ce, right = x * ca - z * sa, up = -x * sa * se + y * ce - z * ca * se;
@@ -356,18 +352,18 @@ float lowered(vec4 b) {
     const a = cur.az * Math.PI / 180, e = cur.el * Math.PI / 180, half = Math.tan(cur.fov * Math.PI / 360), D = cur.r / half, t = V(cur.x, cur.y, cur.z);
     cam.aspect = w / h; cam.fov = cur.fov; const wide = !!data?.real; cam.near = Math.max(1, D * .15, D - (wide ? 900 : 420)); cam.far = D + (wide ? 1700 : 700);
     cam.position.set(t.x + Math.sin(a) * Math.cos(e) * D, t.y + Math.sin(e) * D, t.z + Math.cos(a) * Math.cos(e) * D);
-    cam.up.set(e > 1.5 ? -Math.sin(a) : 0, e > 1.5 ? 0 : 1, e > 1.5 ? -Math.cos(a) : 0); cam.lookAt(t); cam.setViewOffset(w, h, side / 2, (safe[1] - safe[0]) / 2, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); eye.copy(cam.position); at.set(cur.x, 0, cur.z); span.value = Math.max(12, Math.hypot(frame.box[3] - frame.box[0], frame.box[5] - frame.box[2]) / 2);
+    cam.up.set(e > 1.5 ? -Math.sin(a) : 0, e > 1.5 ? 0 : 1, e > 1.5 ? -Math.cos(a) : 0); cam.lookAt(t); cam.setViewOffset(w, h, 0, (safe[1] - safe[0]) / 2, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); eye.copy(cam.position); at.set(cur.x, 0, cur.z); span.value = Math.max(12, Math.hypot(frame.box[3] - frame.box[0], frame.box[5] - frame.box[2]) / 2);
     scene.fog.near = D + cur.r * (wide ? 2 : .7); scene.fog.far = D + Math.max(wide ? 650 : 150, cur.r * (wide ? 6 : 3.1));
     if (south) {const see = !(cur.el < 17 && Math.cos(a) > .2); if (south.visible !== see) {south.visible = see; renderer.shadowMap.needsUpdate = true}}
-    const on = p => {const q = p.clone().project(cam); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h, q.z < 1]};
+    mine?.updateMatrixWorld(); const on = p => {const q = p.clone(); if (mine) q.applyMatrix4(mine.matrixWorld); q.project(cam); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h, q.z < 1]};
     // Labels keep clear of the controls and each other; one with no free spot nearby is left out. While the camera
     // moves, a label holds the spot it has and fades out if something gets in the way, so nothing hops about. Once the
     // camera stops, every label slides to its best spot.
-    const used = [...floats], edge = w - side; let sliding = false;
+    const used = [...floats]; let sliding = false;
     for (const g of tags) {
       const {e: el, p} = g, [px, py, ok] = on(p), off = v => {if (g.off !== v) {g.off = v; el.classList.toggle("off", v)}};
-      if (!ok || px < -40 || px > edge + 40 || py < -40 || py > h + 40) {off(true); g.s = null; continue}
-      g.w ??= el.offsetWidth; if (!g.w) {g.w = null; continue} g.h ??= el.offsetHeight; const bw = g.w / 2 + 3, bh = g.h / 2 + 2, x = clamp(px, bw + 5, edge - bw - 5);
+      if (!ok || px < -40 || px > w + 40 || py < -40 || py > h + 40) {off(true); g.s = null; continue}
+      g.w ??= el.offsetWidth; if (!g.w) {g.w = null; continue} g.h ??= el.offsetHeight; const bw = g.w / 2 + 3, bh = g.h / 2 + 2, x = clamp(px, bw + 5, w - bw - 5);
       const free = s => {const v = py + s * 12; return v > bh + 4 && v < h - bh - 4 && !used.some(u => Math.abs(u[0] - x) < u[2] + bw && Math.abs(u[1] - v) < u[3] + bh)};
       const spots = moving && g.dy !== undefined ? g.s == null ? [0] : [g.s] : [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6], s = spots.find(free);
       if (s === undefined) {off(true); g.s = null; continue}
@@ -385,13 +381,20 @@ float lowered(vec4 b) {
     for (const q in goal) {const v = goal[q] - cur[q]; if (Math.abs(v) > .004) {cur[q] += v * k; moving = true} else cur[q] = goal[q]}
     const sliding = place(k, moving); renderer.render(scene, cam); if (moving || sliding) wake();
   }
+  // Slides the view over the ground by a distance on screen. The lot stays where it is.
+  function slide(dx, dy) {
+    const a = cur.az * Math.PI / 180, k = 2 * cur.r / Math.max(1, host.clientHeight), x = -dx * k, y = -dy * k / Math.max(.35, Math.sin(cur.el * Math.PI / 180)), was = pan, far = data?.real ? 900 : 260;
+    pan = [pan[0] + x * Math.cos(a) + y * Math.sin(a), pan[1] - x * Math.sin(a) + y * Math.cos(a)]; const r = Math.hypot(...pan); if (r > far) pan = pan.map(v => v * far / r);
+    for (const [i, q] of ["x", "z"].entries()) {goal[q] += pan[i] - was[i]; cur[q] += pan[i] - was[i]} hooks.away?.(true); wake();
+  }
+  function centre() {pan = [0, 0]; hooks.away?.(false); if (data) aim(); sunlight()}
   function wake() {if (!raf && renderer) raf = requestAnimationFrame(tick)}
 
   function sunlight() {
     const q = Math.PI / 180, lat = (light.lat ?? 44) * q, dec = {mar: 0, jun: 23.44, sep: 0, dec: -23.44}[light.day] * q, H = (light.hour - 12) * 15 * q;
     const alt = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H)), az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)), up = alt > .02;
     sun.visible = up; hemi.intensity = up ? P.sky : P.sky * .8; sun.intensity = P.sun * clamp(alt / .22, .35, 1);
-    const f = frame.t || [0, 0, -20], R = Math.max(data?.real ? 140 : 95, frame.r * 1.7), c = Object.assign(sun.shadow.camera, {left: -R, right: R, top: R, bottom: -R, near: 1, far: 900}); c.updateProjectionMatrix();
+    const f = [...frame.t || [0, 0, -20]], R = Math.max(data?.real ? 140 : 95, frame.r * 1.7); f[0] += pan[0]; f[2] += pan[1]; const c = Object.assign(sun.shadow.camera, {left: -R, right: R, top: R, bottom: -R, near: 1, far: 900}); c.updateProjectionMatrix();
     const e = -Math.sin(az) * Math.cos(alt) * 400, n = -Math.cos(az) * Math.cos(alt) * 400, [de, dn] = data?.real?.place.dir || [0, -1];
     renderer.shadowMap.needsUpdate = true; sun.target.position.set(...f); sun.position.set(f[0] - dn * e + de * n, Math.sin(alt) * 400, f[2] + de * e + dn * n); sun.target.updateMatrixWorld(); wake();
     return alt / q;
@@ -410,39 +413,64 @@ float lowered(vec4 b) {
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(hemi, sun, sun.target);
     new ResizeObserver(() => {if (host.clientWidth && host.clientHeight) {sharp(); renderer.setSize(host.clientWidth, host.clientHeight, false); measure(); if (data && !frozen) {aim(); Object.assign(cur, goal)} place(); renderer.render(scene, cam)}}).observe(host);
     window.Theme.watch(theme);
-    // Drag to orbit. Pinch, wheel or buttons to zoom.
-    const fingers = new Map(); let tap = null;
-    c.addEventListener("pointerdown", e => {fingers.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); tap = fingers.size === 1 ? [e.clientX, e.clientY, e.timeStamp] : null});
+    // Drag the building to move it, drag anywhere else to orbit. Pinch, wheel or buttons to zoom.
+    const fingers = new Map(), ray = new T.Raycaster(), floor = new T.Plane(V(0, 1, 0), 0), hit = V(0, 0, 0);
+    const aimAt = e => {const b = host.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam)};
+    // The height at which the pointer holds the building, or null if it isn't on it. From far out the building is
+    // small, so its label and a fingertip's width around it count too.
+    function held(e) {
+      if (data?.kind !== "site" || !data.real || !hooks.place || view === "street" || cur.el < 14) return null;
+      const b = data.b, box = b ? new T.Box3(V(b.x0, 0, b.z0), V(b.x1, b.top, b.z1)) : new T.Box3(V(-data.w / 2, 0, -data.d), V(data.w / 2, 1, 0)); aimAt(e);
+      if (ray.ray.intersectBox(box, hit)) return hit.y;
+      const s = host.getBoundingClientRect(), x = e.clientX, y = e.clientY, mid = box.getCenter(V(0, 0, 0)).project(cam), t = tags.find(t => t.e.matches(".sub") && !t.off)?.e.getBoundingClientRect();
+      return Math.hypot((mid.x + 1) / 2 * s.width + s.left - x, (1 - mid.y) / 2 * s.height + s.top - y) < 24 || t && x > t.left && x < t.right && y > t.top && y < t.bottom ? box.max.y / 2 : null;
+    }
+    const over = (e, y) => {floor.constant = -y; aimAt(e); return ray.ray.intersectPlane(floor, hit) && Math.hypot(hit.x, hit.z) < 1500 ? [hit.x, hit.z] : null};
+    function haul(e) {
+      const p = over(e, carry.y); if (!p) return; if (!carry.on && Math.hypot(e.clientX - carry.x0, e.clientY - carry.y0) < 5) return;
+      // The lot goes to whichever side of whichever street its front line is nearest.
+      const {o, dir} = data.real.place, x = p[0] - carry.from[0], z = p[1] - carry.from[1] - 3, to = hooks.place([o[0] - dir[1] * x + dir[0] * z, o[1] + dir[0] * x + dir[1] * z]); carry.on = true; host.classList.add("moving");
+      if (!to) return; const [cx, cz] = Surroundings.toLot(data.real.place)(to.o), c = dir[0] * to.dir[0] + dir[1] * to.dir[1], s = dir[1] * to.dir[0] - dir[0] * to.dir[1];
+      Object.assign(carry, {to, turn: Math.atan2(-s, c)}); mine.position.set(cx, 0, cz); mine.rotation.y = carry.turn; size.value.set(data.w / 2 + 2, data.d / 2 + 2); lot.value.set(cx + s * data.d / 2, cz - c * data.d / 2, c, s);
+      const t = tags.find(t => t.street); if (t && t.e.textContent !== to.street) {t.e.textContent = to.street; t.w = null} if (t) t.p.z = to.off; renderer.shadowMap.needsUpdate = true; wake();
+    }
+    // Letting go makes this the lot. The camera keeps looking the same way and glides over to it.
+    function letGo(keep) {
+      const {to, turn} = carry; host.classList.remove("moving"); carry = null; if (!to) return; const from = mine.worldToLocal(V(cur.x, 0, cur.z)), spin = turn * 180 / Math.PI;
+      if (!keep) {mine.position.set(0, 0, 0); mine.rotation.y = 0; size.value.set(0, 0); renderer.shadowMap.needsUpdate = true; return draw()}
+      goal.az -= spin; cur.az -= spin; centre(); hooks.move(to); if (!still.matches) {cur.x = from.x; cur.z = from.z} wake();
+    }
+    // Ctrl, Shift or Cmd with a drag slides the map, and so does the right or middle button.
+    let sliding = false; c.addEventListener("contextmenu", e => e.preventDefault());
+    c.addEventListener("pointerdown", e => {
+      fingers.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); if (fingers.size > 1) {if (carry) letGo(false); return}
+      sliding = e.pointerType !== "touch" && (e.button > 0 || e.ctrlKey || e.metaKey || e.shiftKey); if (sliding) {host.classList.add("moving"); if (e.button) e.preventDefault()}
+      const y = sliding ? null : held(e), from = y !== null && over(e, y); if (from) carry = {id: e.pointerId, y, from, x0: e.clientX, y0: e.clientY};
+    });
     c.addEventListener("pointermove", e => {
-      const p = fingers.get(e.pointerId); if (!p) return; if (fingers.size > 1 || gap) return; if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 6) tap = null; if (tap) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      const p = fingers.get(e.pointerId); if (!p) {if (e.pointerType === "mouse") host.classList.toggle("grab", held(e) !== null); return} if (fingers.size > 1 || gap) return; if (carry) return haul(e);
+      const dx = e.clientX - p[0], dy = e.clientY - p[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (sliding) return slide(dx, dy);
       if (view !== "3d") {view = "3d"; if (goal.el > 80) goal.el = 60; aim(); hooks.view?.("3d")}
       goal.az -= dx * .32; goal.el = clamp(goal.el + (e.pointerType === "touch" ? 0 : dy * .25), 10, 80); cur.az = goal.az; cur.el = still.matches ? goal.el : cur.el; wake();
     });
-    for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {
-      fingers.delete(e.pointerId); const up = tap; tap = null;
-      if (t === "pointerup" && up && e.timeStamp - up[2] < 500 && data?.real && hooks.move) point(e);
-    });
+    for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {fingers.delete(e.pointerId); if (sliding && !fingers.size) {sliding = false; host.classList.remove("moving"); sunlight()} if (carry?.id === e.pointerId) letGo(t === "pointerup")});
+    addEventListener("keydown", e => {if (e.key === "Escape" && carry) letGo(false)});
     // Two fingers belong to the model alone. Without this the page scrolls under a pinch and cuts it short.
-    let gap = 0; const apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    c.addEventListener("touchstart", e => {if (e.touches.length === 2) {gap = apart(e); tap = null; if (e.cancelable) e.preventDefault()}}, {passive: false});
-    c.addEventListener("touchmove", e => {if (e.touches.length !== 2 || !gap) return; if (e.cancelable) e.preventDefault(); const n = apart(e); if (n > 10) {api.zoom(gap / n); gap = n}}, {passive: false});
-    for (const t of ["touchend", "touchcancel"]) c.addEventListener(t, e => {if (!e.touches.length) gap = 0; else if (e.touches.length === 1 && gap) gap = -1});
+    let gap = 0, mid = null; const between = e => [(e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2], apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    // A finger on the building moves it, so the page must not scroll under that either.
+    c.addEventListener("touchstart", e => {if (e.touches.length === 2) {gap = apart(e); mid = between(e)} if ((e.touches.length === 2 || carry) && e.cancelable) e.preventDefault()}, {passive: false});
+    c.addEventListener("touchmove", e => {if (e.touches.length !== 2 || !gap) return; if (e.cancelable) e.preventDefault(); const n = apart(e), m = between(e); if (n > 10) {api.zoom(gap / n); gap = n} slide(m[0] - mid[0], m[1] - mid[1]); mid = m}, {passive: false});
+    for (const t of ["touchend", "touchcancel"]) c.addEventListener(t, e => {if (!e.touches.length) {if (gap) sunlight(); gap = 0} else if (e.touches.length === 1 && gap) gap = -1});
     // Safari reports a trackpad pinch as its own gesture, and would zoom the whole page.
     let scale = 1; c.addEventListener("gesturestart", e => {e.preventDefault(); scale = e.scale});
     c.addEventListener("gesturechange", e => {e.preventDefault(); if (!gap && e.scale > 0) {api.zoom(scale / e.scale); scale = e.scale}});
-    // A click or tap on the real map says where the lot should go.
-    function point(e) {
-      const b = host.getBoundingClientRect(), {o, dir} = data.real.place; ray.setFromCamera(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam);
-      const on = ray.intersectObjects([kept.g, kept.s].filter(g => g.parent?.visible), true).find(x => x.object.isMesh && !(x.object.geometry.attributes.plot && lowered(new T.Vector4().fromBufferAttribute(x.object.geometry.attributes.plot, x.face.a).toArray()) > .5)), {x, z} = on?.point || {}; if (x === undefined || Math.abs(x) < data.w / 2 && z < 0 && z > -data.d) return;
-      hooks.move([o[0] - dir[1] * x + dir[0] * z, o[1] + dir[0] * x + dir[1] * z]);
-    }
     c.addEventListener("wheel", e => {if (!e.ctrlKey && !hooks.wheel()) return; e.preventDefault();
       // Browsers report lines or pixels, and a trackpad pinch as a wheel with Ctrl held and small steps.
       const by = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), -160, 160); api.zoom(Math.exp(by * (e.ctrlKey && Math.abs(by) < 50 ? .01 : .0014)))}, {passive: false});
     // The square grip on the rear corner of the lot resizes it.
-    const ray = new T.Raycaster(), floor = new T.Plane(V(0, 1, 0), 0), hit = V(0, 0, 0); let id = null;
+    let id = null;
     handle.addEventListener("pointerdown", e => {id = e.pointerId; frozen = true; handle.setPointerCapture(id); e.preventDefault()});
-    handle.addEventListener("pointermove", e => {if (e.pointerId !== id) return; const b = host.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam); if (ray.ray.intersectPlane(floor, hit)) hooks.resize(hit.x * 2, -hit.z)});
+    handle.addEventListener("pointermove", e => {const p = e.pointerId === id && over(e, 0); if (p) hooks.resize(p[0] * 2, -p[1])});
     for (const t of ["pointerup", "pointercancel"]) handle.addEventListener(t, e => {if (e.pointerId === id) {id = null; frozen = false; draw(); sunlight()}});
     handle.addEventListener("keydown", e => {const k = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; if (k && data) {e.preventDefault(); hooks.resize(data.w + k[0], data.d + k[1])}});
     return true;
@@ -450,9 +478,9 @@ float lowered(vec4 b) {
   // Real surroundings are worth seeing, so the camera starts further back.
   const base = () => data?.real && view !== "street" ? 1.5 : 1;
   const api = {
-    init, sun: o => {Object.assign(light, o); return renderer ? sunlight() : 0},
-    set(d) {const first = !data || data.kind !== d.kind || !data.real !== !d.real; data = d; if (first) zoom = base(); const n = draw(); if (renderer && !frozen) sunlight(); return n},
-    view(v) {view = v; zoom = base(); const a = VIEWS[v]; goal.az = a.az + Math.round((cur.az - a.az) / 360) * 360; goal.el = a.el; if (data) aim(); wake()},
+    init, centre, sun: o => {Object.assign(light, o); return renderer ? sunlight() : 0},
+    set(d) {const first = !data || data.kind !== d.kind || !data.real !== !d.real; if (first || data.real?.place !== d.real?.place) {pan = [0, 0]; hooks.away?.(false)} data = d; if (first) zoom = base(); const n = draw(); if (renderer && !frozen) sunlight(); return n},
+    view(v) {view = v; zoom = base(); pan = [0, 0]; hooks.away?.(false); const a = VIEWS[v]; goal.az = a.az + Math.round((cur.az - a.az) / 360) * 360; goal.el = a.el; if (data) aim(); wake()},
     zoom(f) {zoom = clamp(zoom * f, .45, data?.real ? 7 : 2); aim(); wake()}, show(o) {Object.assign(show, o); draw()},
     get state() {return {raf, tris: renderer?.info.render.triangles, calls: renderer?.info.render.calls}},
   };

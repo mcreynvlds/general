@@ -65,7 +65,7 @@ def test_split_sections_skips_contents_and_merges_repeats():
 
 def test_page_and_bylaws():
     page = web.get("/").text
-    assert re.search(r"<h1><svg [^>]*aria-label=\"Homebase\"", page)  # the logo
+    assert re.search(r"<h1 class=\"id\"><svg [^>]*aria-label=\"Homebase\"", page)  # the logo
     for name in server.SCRIPTS:
         assert f'src="{name}"' in page and web.get(f"/{name}").status_code == 200, name
     assert web.get("/server.js").status_code == 404
