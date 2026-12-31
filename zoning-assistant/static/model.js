@@ -8,7 +8,7 @@ window.Model = (() => {
   const DARK = {bg: "#17191c", ground: "#212428", block: "#43484f", roof: "#4d525a", road: "#17191c", walk: "#2b2f34", mark: "#4a4f56", lawn: "#3a4735", pave: "#34373c", line: "#6d747c", edge: "#23262a",
     clad: "#d2a675", clad2: "#b98d60", slab: "#e5ded2", glass: "#27323f", slate: "#5b636c", tree: "#56664c", tree2: "#495741", trunk: "#5c554c", ink: "#eceef0", accent: "#9db0ff", bad: "#ff7a63", car: "#7d848c", sun: 2.6, sky: 1.25, low: "#3a3a3d"};
   let P = LIGHT, renderer, scene, cam, sun, hemi, host, layer, hooks, root, south, handle, raf = 0, last = 0, data = null;
-  let frozen = false, zoom = 1, frame = {r: 40, t: null}, view = "3d", light = {day: "sep", hour: 14.5}, show = {envelope: true, context: true};
+  let safe = [0, 0], floats = [], frozen = false, zoom = 1, frame = {r: 40, t: null, box: [-15, 0, -40, 15, 12, 0]}, view = "3d", light = {day: "sep", hour: 14.5}, show = {envelope: true, context: true};
   const VIEWS = {"3d": {az: 34, el: 29, fov: 26}, plan: {az: 0, el: 89.9, fov: 6}, street: {az: 0, el: 5, fov: 22}};
   const cur = {az: 48, el: 40, fov: 26, r: 60, x: 0, y: 4, z: -20}, goal = {...cur};
   const still = matchMedia("(prefers-reduced-motion:reduce)");
@@ -205,7 +205,9 @@ window.Model = (() => {
     const y = .3, zf = 1.4, xr = w / 2 + 1.6;
     g.add(lines([-w / 2, y, zf, w / 2, y, zf, -w / 2, y, zf - .8, -w / 2, y, zf + .8, w / 2, y, zf - .8, w / 2, y, zf + .8, xr, y, -d, xr, y, 0, xr - .8, y, -d, xr + .8, y, -d, xr - .8, y, 0, xr + .8, y, 0], P.ink, {over: true, opacity: .85}));
     label(0, y, zf, s.wText, "dim"); label(xr, y, -d / 2, s.dText, "dim"); if (b) label((b.x0 + b.x1) / 2, b.top + 1.2, (b.z0 + b.z1) / 2, s.text, "sub");
-    return {r: Math.max(20, Math.hypot(w + 6, d + 8) * .53, s.maxH * 1.15), t: [0, Math.min(s.maxH || 6, 24) * .34, -d / 2 + 1], drawn};
+    tags.sort((p, q) => q.e.matches(".sub") - p.e.matches(".sub"));
+    const top = Math.max(b?.top ?? 0, show.envelope ? s.maxH || 0 : 0, 5);
+    return {r: Math.max(20, Math.hypot(w + 6, d + 8) * .53, top * 1.15), t: [0, top * .34, -d / 2 + 1], box: [-w / 2 - 1, 0, -d - 1, w / 2 + 3, top, 3], drawn};
   }
 
   // Many lots along both sides of one street. Added capacity is the coloured part.
@@ -223,32 +225,52 @@ window.Model = (() => {
       if (h1 - h0 > .05) {A.box(bx, h0, c, bx + l.bw, h1, e, l.h1 > l.h0 ? P.accent : P.bad); label(bx + l.bw / 2, h1 + 2, (c + e) / 2, l.delta, l.h1 > l.h0 ? "add" : "cut")}
     }));
     F.into(g, {cast: false, edge: P.line, opacity: .9}); M.into(g); A.into(g, {edge: P.ink, opacity: .5});
-    return {r: Math.max(46, half * .8 + 14), t: [0, 5, 4]};
+    const top = Math.max(6, ...s.lots.map(l => Math.max(l.h0, l.h1))), ds = i => Math.max(0, ...sides[i].map(([l]) => l.d));
+    return {r: Math.max(46, half * .8 + 14), t: [0, 5, 4], box: [-half, 0, -ds(0), half, top, 13 + ds(1)]};
   }
 
+  // Where the overlaid controls sit, so framing and labels can avoid them.
+  function measure() {
+    const s = host.getBoundingClientRect(), rs = hooks.floats().map(e => e.getBoundingClientRect()).filter(r => r.width), mid = s.top + s.height / 2;
+    floats = rs.map(r => [(r.left + r.right) / 2 - s.left, (r.top + r.bottom) / 2 - s.top, r.width / 2 + 2, r.height / 2 + 2]);
+    // Large screens frame the lot below the toolbar; on phones only its corners reach up beside it.
+    const small = s.width < 560 || s.height < 340; safe = [small ? 34 : 26 + Math.max(0, ...rs.filter(r => r.bottom < mid).map(r => Math.min(r.bottom - s.top, 60))), (small ? 4 : 12) + Math.max(0, ...rs.filter(r => r.top > mid).map(r => s.bottom - r.top))];
+  }
   function draw() {
     if (!renderer || !data) return;
-    clear(); const f = data.kind === "site" ? site(data) : block(data);
+    measure(); clear(); const f = data.kind === "site" ? site(data) : block(data);
     if (!frozen) {frame = f; aim()}
     handle.hidden = data.kind !== "site" || !hooks.resize; wake(); return f.drawn;
   }
   function aim() {
-    const v = VIEWS[view]; Object.assign(goal, {fov: v.fov, r: frame.r * zoom * (view === "street" ? .86 : 1), x: frame.t[0], y: view === "plan" ? 0 : view === "street" ? frame.r * .3 : frame.t[1], z: frame.t[2]});
+    const v = VIEWS[view]; const [x0, y0, z0, x1, y1, z1] = frame.box, t = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half = Math.tan(v.fov * Math.PI / 360);
+    Object.assign(goal, {fov: v.fov, x: t[0], y: t[1], z: t[2]});
+    const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
+    // Nearest distance at which every corner of the box lands clear of the controls.
+    const a = goal.az * Math.PI / 180, e = goal.el * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), tv = half * (h - safe[0] - safe[1]) / h, th = half * (w - (w < 560 ? 28 : 56)) / h;
+    let D = 0;
+    for (const x of [x0 - t[0], x1 - t[0]]) for (const y of [y0 - t[1], y1 - t[1]]) for (const z of [z0 - t[2], z1 - t[2]]) {
+      const near = x * sa * ce + y * se + z * ca * ce, right = x * ca - z * sa, up = -x * sa * se + y * ce - z * ca * se;
+      D = Math.max(D, near + Math.abs(right) / th, near + Math.abs(up) / tv);
+    }
+    goal.r = D * half * zoom;
   }
   function place() {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
-    const a = cur.az * Math.PI / 180, e = cur.el * Math.PI / 180, half = Math.tan(cur.fov * Math.PI / 360), D = cur.r / (half * Math.min(1, w / h * .92)), t = V(cur.x, cur.y, cur.z);
+    const a = cur.az * Math.PI / 180, e = cur.el * Math.PI / 180, half = Math.tan(cur.fov * Math.PI / 360), D = cur.r / half, t = V(cur.x, cur.y, cur.z);
     cam.aspect = w / h; cam.fov = cur.fov; cam.near = Math.max(1, D - 420); cam.far = D + 700;
     cam.position.set(t.x + Math.sin(a) * Math.cos(e) * D, t.y + Math.sin(e) * D, t.z + Math.cos(a) * Math.cos(e) * D);
-    cam.up.set(e > 1.5 ? -Math.sin(a) : 0, e > 1.5 ? 0 : 1, e > 1.5 ? -Math.cos(a) : 0); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.up.set(e > 1.5 ? -Math.sin(a) : 0, e > 1.5 ? 0 : 1, e > 1.5 ? -Math.cos(a) : 0); cam.lookAt(t); cam.setViewOffset(w, h, 0, (safe[1] - safe[0]) / 2, w, h); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     scene.fog.near = D + cur.r * .7; scene.fog.far = D + Math.max(150, cur.r * 3.1);
     if (south) south.visible = !(cur.el < 17 && Math.cos(a) > .2);
     const at = p => {const q = p.clone().project(cam); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h, q.z < 1]};
-    const used = [];
-    for (const {e: el, p} of tags) {
-      let [x, y, ok] = at(p); el.hidden = !ok || x < -40 || x > w + 40; if (el.hidden) continue;
-      const bw = el.offsetWidth / 2 + 3, bh = el.offsetHeight / 2 + 2; x = clamp(x, bw + 4, w - bw - 4);
-      for (let i = 0; i < 6; i++) {const o = used.find(u => Math.abs(u[0] - x) < u[2] + bw && Math.abs(u[1] - y) < u[3] + bh); if (!o) break; y = o[1] - o[3] - bh - 1}
+    // Labels keep clear of the controls and each other; one with no free spot nearby is left out.
+    const used = [...floats];
+    for (const g of tags) {
+      const {e: el, p} = g, [px, py, ok] = at(p); el.hidden = !ok || px < -40 || px > w + 40 || py < -40 || py > h + 40; if (el.hidden) continue;
+      g.w ??= el.offsetWidth; if (!g.w) continue; g.h ??= el.offsetHeight; const bw = g.w / 2 + 3, bh = g.h / 2 + 2, x = clamp(px, bw + 5, w - bw - 5);
+      let y = null; for (const s of [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6]) {const v = py + s * 12; if (v > bh + 4 && v < h - bh - 4 && !used.some(u => Math.abs(u[0] - x) < u[2] + bw && Math.abs(u[1] - v) < u[3] + bh)) {y = v; break}}
+      if (y === null) {el.hidden = true; continue}
       used.push([x, y, bw, bh]); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
     }
     if (data?.kind === "site") {const [x, y] = at(V(data.w / 2, .2, -data.d)); handle.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`}
@@ -282,7 +304,7 @@ window.Model = (() => {
     const c = renderer.domElement; c.setAttribute("aria-hidden", "true"); el.prepend(c);
     scene = new T.Scene(); scene.fog = new T.Fog(P.bg, 100, 300); cam = new T.PerspectiveCamera(26, 1, 1, 1000); hemi = new T.HemisphereLight(); sun = new T.DirectionalLight("#fffaf0", 2);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.shadow.radius = 3; scene.add(hemi, sun, sun.target);
-    new ResizeObserver(() => {if (host.clientWidth && host.clientHeight) {renderer.setSize(host.clientWidth, host.clientHeight, false); place(); renderer.render(scene, cam)}}).observe(host);
+    new ResizeObserver(() => {if (host.clientWidth && host.clientHeight) {renderer.setSize(host.clientWidth, host.clientHeight, false); measure(); if (data && !frozen) {aim(); Object.assign(cur, goal)} place(); renderer.render(scene, cam)}}).observe(host);
     new MutationObserver(theme).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]}); matchMedia("(prefers-color-scheme:dark)").addEventListener("change", theme);
     // Drag to orbit, two fingers or buttons to zoom.
     const fingers = new Map(); let gap = 0;

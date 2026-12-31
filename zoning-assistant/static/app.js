@@ -26,7 +26,7 @@ function draw(){
   $("count").textContent=m??"?";$("noun").textContent=m===1?"home":"homes";
   $("why").textContent=m===null?"No rule on file limits homes here, so there is no count to give.":`is the most ${zone.code} allows on this ${f(s.lot_area_m2)} m² lot, limited by ${res.binding.map(b=>PLAIN[b]).join(" and ")}.`;
   $("facts").replaceChildren(...[["Homes per hectare",res.net_density_uph===null?"n/a":f(res.net_density_uph)],["Parking required",res.parking_required??"n/a"],["Storeys that fit",res.storeys??"n/a"]].map(([a,b])=>h("div",{},h("dt",{},a),h("dd",{},String(b)))));
-  $("zones").replaceChildren(...B.zones.map((z,i)=>{const u=Zoning.feasibility(z,s,assume()).max_units;return h("button",{type:"button",style:`--c:${color(z.code)}`,"aria-pressed":String(z===zone),"aria-label":`${z.code} ${z.name}, ${u===null?"unknown":plural(u,"home")}`,onclick:()=>{zone=z;draw();$("zones").children[i].focus({preventScroll:true})}},h("b",{},z.code),h("span",{},u===null?"No count":plural(u,"home")))}));
+  $("zones").replaceChildren(...B.zones.map((z,i)=>{const u=Zoning.feasibility(z,s,assume()).max_units;return h("button",{type:"button",style:`--c:${color(z.code)}`,"aria-pressed":String(z===zone),"aria-label":`${z.code} ${z.name}, ${u===null?"unknown":plural(u,"home")}`,onclick:()=>{zone=z;draw();$("zones").children[i].focus({preventScroll:true})}},h("b",{},z.code),h("span",{},u===null?"?":f(u)))}));
   $("uses").textContent=`${zone.name}. Permits ${zone.permitted_uses.map(u=>u.toLowerCase()).join(", ")}.`;
   const top=Math.max(1,...res.limits.map(l=>l.max_units));
   $("limh").textContent=m===null?"No limit on file":"What each rule would allow";
@@ -192,7 +192,7 @@ function route(){
   for(const x of MODES)$("p-"+x).hidden=x!==mode;for(const a of $("nav").children)a.hash==="#"+mode?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");
   $("layers").children[0].hidden=mode==="policy";
   if(was!==mode){document.querySelector("main").scrollTop=0;scrollTo(0,0)}
-  if(res){if(mode==="site")section();if((was==="policy")!==(mode==="policy"))setView("3d");model()}
+  pin();if(res){if(mode==="site")section();if((was==="policy")!==(mode==="policy"))setView("3d");model()}
 }
 addEventListener("hashchange",route);
 
@@ -206,7 +206,10 @@ let playing=0;const PLAY="M7 4v14l11-7Z",STOP="M6 5h4v12H6ZM13 5h4v12h-4Z",face=
 const halt=()=>{cancelAnimationFrame(playing);playing=0;face()};
 $("play").onclick=()=>{if(playing)return halt();let t=+$("hour").value>=19?6:+$("hour").value,last=performance.now();const step=now=>{t+=(now-last)/1000*1.6;last=now;if(t>=20){$("hour").value=20;sun();return halt()}$("hour").value=t;sun();playing=requestAnimationFrame(step)};playing=requestAnimationFrame(step);face()};
 $("hour").oninput=()=>{if(playing)halt();sun()};$("season").onchange=sun;
-gl=!!self.THREE&&Model.init($("stage"),{wheel:()=>wide.matches,view:v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v))},turn:az=>$("needle").setAttribute("transform",`rotate(${az.toFixed(1)} 15 15)`),
+// On phones the model stays pinned beside the controls, then scrolls away with the reading below them.
+const pin=()=>{const e=document.querySelector(`#p-${mode} .read`),s=$("stage");s.style.top=wide.matches||!e?"":Math.min(0,e.getBoundingClientRect().top-s.offsetHeight)+"px"};
+addEventListener("scroll",pin,{passive:true});addEventListener("resize",pin);
+gl=!!self.THREE&&Model.init($("stage"),{wheel:()=>wide.matches,floats:()=>["views","tools","layers","sunbar","drawn"].map($),view:v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v))},turn:az=>$("needle").setAttribute("transform",`rotate(${az.toFixed(1)} 15 15)`),
   resize:(w,d)=>{const s=(i,v)=>{$(i).value=Math.round(v*2)/2};s("w",w);s("d",d);draw()}});
 if(!gl){$("nogl").hidden=false;for(const i of["views","tools","layers","sunbar","drawn"])$(i).hidden=true}else{face();sun()}
 
