@@ -66,8 +66,9 @@ main>section{padding:28px 28px 40px;display:grid;gap:36px;grid-template-columns:
 input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;--p:50%}
 input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(90deg,var(--ink) var(--p),var(--bar) var(--p))}input[type=range]::-moz-range-track{height:3px;background:linear-gradient(90deg,var(--ink) var(--p),var(--bar) var(--p))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:26px;margin-top:-11.5px;background:var(--ink);border:0;border-radius:1px;box-shadow:0 0 0 3px var(--bg)}input[type=range]::-moz-range-thumb{width:12px;height:26px;background:var(--ink);border:0;border-radius:1px;box-shadow:0 0 0 3px var(--bg)}
+fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:8px}legend{padding:0;margin-bottom:8px}.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line)}.pick label{display:flex;gap:10px;align-items:center;min-height:44px;padding:0 12px;cursor:pointer}.pick label+label{border-left:1px solid var(--line)}.pick input{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;flex:none;border:2px solid var(--edge);background:var(--field);cursor:pointer}.pick input:checked{border-color:var(--acc);background:var(--acc);box-shadow:inset 0 0 0 2px var(--field)}
 .check{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}.check input{appearance:none;-webkit-appearance:none;width:44px;height:24px;margin:0;background:var(--edge);position:relative;flex:none;cursor:pointer}.check input::after{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;transition:left .15s}.check input:checked{background:var(--acc)}.check input:checked::after{left:23px;background:var(--onacc)}
-.lim{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 0;border-top:1px solid var(--line)}.lim b{font-weight:600}.lim .n{font-weight:650;text-align:right}.lim>:last-child{text-align:right}
+.lim{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 0;border-top:1px solid var(--line)}.lim b{font-weight:600}.lim .n{font-weight:650;text-align:right}.lim p{grid-column:1/-1}
 .track{grid-column:1/-1;height:14px;position:relative;margin:4px 0 5px}.track i{position:absolute;inset:0 auto 0 0;background:var(--bar)}.track u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-2px;background:var(--acc)}.on .track i{background:var(--acc)}.on .n,.on b{color:var(--acc)}
 .cite{border:0;background:none;padding:0;min-height:28px;color:var(--acc);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;font-size:14px;font-weight:550;white-space:nowrap;position:relative}.cite::after{content:"";position:absolute;inset:-8px -5px}.cite:hover{text-decoration-thickness:2px}.cite.bad{color:var(--bad);text-decoration-style:wavy}
 #section{display:block;width:100%;overflow:visible}#section text{font:600 13px Archivo,Arial,sans-serif;fill:var(--ink)}
@@ -165,6 +166,9 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
     <div class="row"><label for="d">Lot depth</label><span class="num"><input id="d-n" type="number" inputmode="decimal" aria-label="Lot depth in metres"><span>m</span></span><input type="range" id="d" min="15" max="100" step="0.5" value="40"></div>
     <div class="row"><label for="u">Average home size</label><span class="num"><input id="u-n" type="number" inputmode="decimal" aria-label="Average home size in square metres"><span>m²</span></span><input type="range" id="u" min="35" max="160" step="5" value="75"></div>
     <label class="check"><input type="checkbox" id="park" checked>All parking at ground level</label>
+    <label class="check" id="bdrow"><input type="checkbox" id="bd"><span id="bdl"></span></label>
+    <div class="row" id="swrow"><label for="sw">Street width, lot line to lot line</label><span class="num"><input id="sw-n" type="number" inputmode="decimal" aria-label="Street width in metres"><span>m</span></span><input type="range" id="sw" min="10" max="45" step="0.5" value="20"></div>
+    <fieldset id="next"><legend>Residential lots next door</legend><div class="pick"><label><input type="checkbox" id="hl" checked>Left</label><label><input type="checkbox" id="hb" checked>Behind</label><label><input type="checkbox" id="hr" checked>Right</label></div><p class="s m">Seen from the street. The bylaw asks for more space beside them.</p></fieldset>
   </div>
   <div class="stack" id="around"><h3>Surroundings</h3>
     <div class="two"><label>Show the lot on<select class="inp" id="where"></select></label><label id="streetl">Street<select class="inp" id="street"></select></label></div>
@@ -191,7 +195,7 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
   <div class="stack"><h2 id="verdict"></h2><p class="m" id="checkl"></p></div>
   <div class="fields" id="fields"></div>
   </div>
-  <div class="stack"><div id="checks"></div><p class="note">Setbacks need a site plan, so they are not checked here. The model places the building inside the setbacks where it fits.</p></div>
+  <div class="stack"><div id="checks"></div><p class="note" id="layout"></p></div>
 </section>
 
 <section id="p-policy" aria-label="Test a policy" hidden>
@@ -204,7 +208,7 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
   </div>
   </div>
   <div class="stack"><h3>Lot by lot</h3><table><thead><tr><th scope="col">Lot</th><th scope="col">Now</th><th scope="col">After</th><th scope="col">Then limited by</th></tr></thead><tbody id="rows"></tbody></table><p class="s m" id="more"></p>
-    <details><summary>Use your own lots</summary><p class="s m" style="margin-bottom:10px">Paste CSV with the columns id, zone, lot_area_m2 and, if known, frontage_m and depth_m.</p><textarea class="inp" id="csv" rows="9" spellcheck="false" aria-label="Lots as CSV"></textarea><div class="stack" id="csverr"></div></details></div>
+    <details><summary>Use your own lots</summary><p class="s m" style="margin-bottom:10px">Paste CSV with the columns id, zone, lot_area_m2 and, if known, frontage_m and depth_m. The test assumes residential lots next door on every side and a 20 m wide street.</p><textarea class="inp" id="csv" rows="9" spellcheck="false" aria-label="Lots as CSV"></textarea><div class="stack" id="csverr"></div></details></div>
 </section>
 </main>
 

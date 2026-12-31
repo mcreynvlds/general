@@ -10,7 +10,7 @@ from app.engine import STANDARDS, Assumptions, Site, amend, best, feasibility
 from app.store import DATA_DIR, load
 
 B = load("barrie")
-WORDS = {3: "three", 4: "four"}
+WORDS = {3: "three", 4: "four", 6: "six"}
 
 
 def written(key, value):
@@ -52,11 +52,70 @@ def test_worked_examples():
     assert (r["max_units"], r["binding"]) == (6, ["Density"])
     # 4 per lot, whatever the size
     assert units("R3", 5000, 60)["max_units"] == 4
-    # 33 m / 6 m per home = 5.5; 1,000 m² / 200 m² = 5
+    # 33 m / 6 m per home = 5.5; 1,000 m² / 200 m² = 5. On the ground, six homes need 1,023 m²:
+    # building 176, nine spaces 270, landscaping 350 and six back yards of 7 m x 5.42 m = 228.
     r = units("RM2 street", 1000, 33)
-    assert (r["max_units"], set(r["binding"])) == (5, {"Lot area per unit", "Frontage per unit"})
+    assert (r["max_units"], set(r["binding"])) == (5, {"Lot area per unit", "Frontage per unit", "Surface parking fit"})
     # 22 m / 5.5 m per home
     assert units("RM3 back-to-back", 900, 22, surface_parking=False)["max_units"] == 4
+
+
+def limit(code, rule, site, **assume):
+    return next(c for c in feasibility(B.zone(code), site, Assumptions(**assume))["limits"] if c["rule"] == rule)
+
+
+def test_upper_floors_step_back_in_mixed_use():
+    # 30 x 40 m, homes on every side: 24 m wide, 32 m deep. Eight storeys, the first 4.5 m high.
+    # Front plane starts at 80% of 20 m = 16 m, rear at 7.5 m, in steps of 3 m or more. Depths by floor:
+    # 32, 32, 29, 26, 20, 14, 8, 2 = 163 m. Less half the ground floor for shops: 163 x 24 - 384 = 3,528 m².
+    c = limit("MU1", "Building envelope", Site(1200, 30))
+    assert c["max_units"] == 3528 * 0.85 // 75 == 39
+    assert {"5.4.3.1", "5.4.4.0"} <= set(c["sections"])
+    # A 40 m street lifts the front plane to 32 m, above the roof: only the rear steps back.
+    # 32, 32, 29, 26, 23, 20, 17, 14 = 193 m
+    assert limit("MU1", "Building envelope", Site(1200, 30, street_width_m=40))["max_units"] == int((193 * 24 - 384) * 0.85 / 75)
+    # Shops at the side and rear instead of homes: no 3 m strip at the sides.
+    assert limit("MU1", "Building envelope", Site(1200, 30, homes_left=False, homes_right=False))["max_units"] == int((163 * 30 - 480) * 0.85 / 75)
+
+
+def test_downtown_street_wall_and_shops():
+    # C1-1, 30 x 40 m, no homes beside: 24 m x 37 m to 10 m high (3 storeys), then 24 x 32 to 30 m (7 more).
+    # Shops cover half the lot, 600 m².
+    alone = dict(homes_left=False, homes_right=False, homes_rear=False)
+    c = limit("C1-1", "Building envelope", Site(1200, 30, **alone))
+    assert c["max_units"] == int((24 * 37 * 3 + 24 * 32 * 7 - 600) * 0.85 / 75)
+    # Beside homes the yards are 6, 6 and 7 m, which leaves 594 m²: less than the shops need.
+    c = limit("C1-1", "Building envelope", Site(1200, 30))
+    assert c["max_units"] == 0 and "594" in c["working"]
+
+
+def test_half_the_frontage_is_kept_back_from_the_street():
+    # NMU: at most half of a 30 m frontage may be built within 5 m of the street. The front yard is 3 m,
+    # so 2 m of depth is lost across the 12.6 m of building width beyond 15 m.
+    c = limit("NMU low", "Building envelope", Site(1200, 30))
+    assert c["max_units"] == int(((30 - 2.4) * (40 - 4.2) - 12.6 * 2) * 4 * 0.85 / 75)
+
+
+def test_space_on_the_ground():
+    # RM2 walk-up, 6 homes: building 132 m², 9 spaces 270 m². Landscaping is the larger of 35% = 420 m² and
+    # front yard 105 + strips 90 + 2 x 27 + amenity 72 = 321. Road 6.4 x (7 + 132 / 21.8) = 84 m².
+    c = limit("RM2 walk-up", "Surface parking fit", Site(1200, 30))
+    assert c["max_units"] > 6
+    assert {"5.2.5.2", "5.3.6.1", "5.3.7.1"} <= set(c["sections"]) and "5.3.3.2" not in c["sections"]
+    assert "5.3.3.2" in limit("RM2 walk-up", "Surface parking fit", Site(1200, 30), back_doors=True)["sections"]
+    assert "5.3.3.2" in limit("RM2 block", "Surface parking fit", Site(1200, 30))["sections"]
+
+
+@pytest.mark.parametrize("code", [z["code"] for z in B.zones.values()])
+def test_stricter_surroundings_never_add_homes(code):
+    for area, width in ((495, 15), (1200, 30), (2700, 45), (6000, 60)):
+        for surface in (True, False):
+            def count(site=None, **assume):
+                return feasibility(B.zone(code), Site(area, width, **(site or {})), Assumptions(surface_parking=surface, **assume))["max_units"]
+            open_ = dict(homes_left=False, homes_right=False, homes_rear=False)
+            assert count() <= count(open_)
+            assert count(dict(street_width_m=12)) <= count() <= count(dict(street_width_m=36))
+            assert count(back_doors=True) <= count(back_doors=False)
 
 
 def test_a_zone_is_as_good_as_its_best_building_type():

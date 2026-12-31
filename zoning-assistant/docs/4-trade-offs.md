@@ -12,6 +12,7 @@
 | Citation check | Confirms the section was looked up | A second AI judging every claim | Does not prove the section supports the claim, so the text is shown beside the answer | Reviews find misread sections |
 | Zones with several building types | Each type has its own limits, and a zone shows its best one | One set of numbers per zone | The best type may not be what the builder wants, so the type is always named | Interviews show people start from the building, not the zone |
 | Surroundings | Real buildings from open map data, as scenery | A made-up street, or a full 3D city model | A real street can look like a real zoning answer, so the page says the zone is the one you picked | The City's zoning map is added (S4) |
+| Rules about space on the lot | Measured with simple shapes, asking three short questions about the site | Listing them as unmeasured, or asking for a site plan | The count is an estimate that a real layout can miss slightly | Site plans can be uploaded |
 | Lot shape | Rectangle from area and frontage | Real parcel geometry | Wrong on irregular and corner lots | Address lookup brings in parcel shapes |
 | Showing the result | 3D massing model inside the zoning envelope, with a section drawing | Numbers and tables only | A realistic building can look like an approved design, so it is labelled illustrative | People treat the drawing as a design |
 | Stack | Python, one HTML page, three.js for the model, JSON files | React, database | No accounts or saved projects | Pilots need them |

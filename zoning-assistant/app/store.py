@@ -20,9 +20,10 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from .engine import FRACTIONS, PER_UNIT, STANDARDS
+from .engine import AMENITY, FRACTIONS, LAYOUT, PER_UNIT, STANDARDS
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+BACK_DOORS = (None, "every home", "ground floor")  # which homes in a building type usually have one
 STATUSES = {"fictional", "unverified", "verified"}
 
 STOP = set("""
@@ -107,7 +108,9 @@ class Bylaw:
         self._df = Counter(t for d in self._docs for t in d)
         self._cited = {}  # section -> names of the zones whose standards come from it
         for z in zones:
-            for rule in z["standards"].values():
+            for key, rule in z["standards"].items():
+                if key in LAYOUT or key in AMENITY:
+                    continue  # details of the site plan, which would crowd out the main limits
                 self._cited.setdefault(rule["section"], set()).update((z["base"].lower(), z["code"].lower()))
 
     def _validate(self, zones):
@@ -133,6 +136,8 @@ class Bylaw:
                     problems.append(f"{where}: must be above zero")
                 if rule.get("section") not in self.by_section:
                     problems.append(f'{where}: cites section {rule.get("section")!r}, which is not in bylaw.json')
+            if z.get("back_doors") not in BACK_DOORS:
+                problems.append(f'{z["code"]}: back_doors must be one of {BACK_DOORS[1:]}')
         if problems:
             raise DatasetError(f"{self.slug}: " + "; ".join(problems))
 

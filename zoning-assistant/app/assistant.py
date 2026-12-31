@@ -87,7 +87,9 @@ def build_tools(bylaw: Bylaw, seen: set[str], trace: list[dict]):
     @beta_tool
     def calculate_feasibility(zone: str, lot_area_m2: float, frontage_m: float | None = None,
                               depth_m: float | None = None, avg_unit_m2: float = 75.0,
-                              surface_parking: bool = True) -> str:
+                              surface_parking: bool = True, homes_left: bool = True, homes_right: bool = True,
+                              homes_rear: bool = True, street_width_m: float = 20.0,
+                              back_doors: bool | None = None) -> str:
         """Calculate the most units a lot could hold and which rule is the limit.
 
         Args:
@@ -97,18 +99,25 @@ def build_tools(bylaw: Bylaw, seen: set[str], trace: list[dict]):
             depth_m: Lot depth in metres. Defaults to area divided by frontage.
             avg_unit_m2: Average net unit size in square metres.
             surface_parking: False if parking would be underground or in a structure.
+            homes_left: False if the lot on the left, seen from the street, is not in a residential zone.
+            homes_right: The same for the lot on the right.
+            homes_rear: The same for the lot behind.
+            street_width_m: Width of the street allowance, lot line to lot line. Sets where upper floors step back.
+            back_doors: Whether homes at ground level have a second way out. Leave out for what is usual.
         """
+        place = dict(homes_left=homes_left, homes_right=homes_right, homes_rear=homes_rear, street_width_m=street_width_m)
         args = dict(zone=zone, lot_area_m2=lot_area_m2, frontage_m=frontage_m, depth_m=depth_m,
-                    avg_unit_m2=avg_unit_m2, surface_parking=surface_parking)
+                    avg_unit_m2=avg_unit_m2, surface_parking=surface_parking, back_doors=back_doors, **place)
         return run("calculate_feasibility", args, lambda: feasibility(
-            bylaw.zone(zone), Site(lot_area_m2, frontage_m, depth_m),
-            Assumptions(avg_unit_m2=avg_unit_m2, surface_parking=surface_parking)))
+            bylaw.zone(zone), Site(lot_area_m2, frontage_m, depth_m, **place),
+            Assumptions(avg_unit_m2=avg_unit_m2, surface_parking=surface_parking, back_doors=back_doors)))
 
     @beta_tool
     def check_building(zone: str, lot_area_m2: float, frontage_m: float | None = None, units: int | None = None,
                        storeys: int | None = None, height_m: float | None = None, footprint_m2: float | None = None,
                        gfa_m2: float | None = None, parking_spaces: int | None = None,
-                       landscaped_m2: float | None = None) -> str:
+                       landscaped_m2: float | None = None, amenity_m2: float | None = None,
+                       shops_m2: float | None = None) -> str:
         """Check a specific proposed building against each numeric rule. Leave out what is not known.
 
         Args:
@@ -122,9 +131,11 @@ def build_tools(bylaw: Bylaw, seen: set[str], trace: list[dict]):
             gfa_m2: Total gross floor area.
             parking_spaces: Parking spaces provided.
             landscaped_m2: Landscaped open space.
+            amenity_m2: Amenity area. Check with search_bylaw what counts in the zone.
+            shops_m2: Ground floor area for shops, services or institutions.
         """
         p = dict(units=units, storeys=storeys, height_m=height_m, footprint_m2=footprint_m2, gfa_m2=gfa_m2,
-                 parking_spaces=parking_spaces, landscaped_m2=landscaped_m2)
+                 parking_spaces=parking_spaces, landscaped_m2=landscaped_m2, amenity_m2=amenity_m2, shops_m2=shops_m2)
         return run("check_building", {"zone": zone, "lot_area_m2": lot_area_m2, "frontage_m": frontage_m, **p},
                    lambda: check_proposal(bylaw.zone(zone), Site(lot_area_m2, frontage_m), Proposal(**p)))
 

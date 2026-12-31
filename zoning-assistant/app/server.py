@@ -28,6 +28,10 @@ class SiteIn(BaseModel):
     lot_area_m2: float = Field(gt=0, le=1e8, allow_inf_nan=False)
     frontage_m: float | None = Pos
     depth_m: float | None = Pos
+    homes_left: bool = True
+    homes_right: bool = True
+    homes_rear: bool = True
+    street_width_m: float = Field(20, gt=0, le=200, allow_inf_nan=False)
 
 
 class AssumptionsIn(BaseModel):
@@ -36,6 +40,7 @@ class AssumptionsIn(BaseModel):
     storey_height_m: float = Field(3, gt=0, le=20)
     surface_parking: bool = True
     parking_m2_per_space: float = Field(30, gt=0, le=1000)
+    back_doors: bool | None = None
 
 
 class FeasibilityIn(BaseModel):
@@ -57,6 +62,8 @@ class ProposalIn(BaseModel):
     gfa_m2: float | None = NonNeg
     parking_spaces: int | None = NonNeg
     landscaped_m2: float | None = NonNeg
+    amenity_m2: float | None = NonNeg
+    shops_m2: float | None = NonNeg
 
 
 class CheckIn(BaseModel):

@@ -41,7 +41,7 @@ Questions were written by the tool's author, not by users. Search was tuned whil
 | Measure | Barrie, 26 questions | Barrie, 14 held back | Made-up test bylaw, 19 |
 | --- | --- | --- | --- |
 | Right section in top 5 search results | 21 | 12 | 17 |
-| Right section ranked first | 13 | 4 | 13 |
+| Right section ranked first | 13 | 5 | 13 |
 | AI answer accuracy | **Not measured:** needs Claude API credentials | Not measured | Not measured |
 
 One miss is instructive: "My plan is one unit over the limit. What can I do?" does not find the variance section, because the question never uses a word like *variance* or *relief*. The assistant can search again with better terms; plain search cannot.

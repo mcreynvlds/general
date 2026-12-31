@@ -196,21 +196,31 @@ float lowered(vec4 b) {
   }
 
   // The subject building: slabs, cladding, windows, balconies and roof, sized from the calculation.
+  // One block per run of floors of the same size; where upper floors step back, the blocks get smaller.
   function building(g, b, s) {
-    const M = new Mesher(), W = new Mesher(), fins = [], {x0, x1, z0, z1, st, fh} = b, H = st * fh, bw = x1 - x0, bd = z1 - z0;
+    const M = new Mesher(), W = new Mesher(), fins = [], up = i => i ? b.g0 + (i - 1) * b.fh : 0;
+    for (let i = 0; i < b.st;) {
+      const f = b.floors[i]; let j = i + 1; while (j < b.st && Math.abs(b.floors[j].z0 - f.z0) + Math.abs(b.floors[j].z1 - f.z1) + Math.abs(b.floors[j].x0 - f.x0) + Math.abs(b.floors[j].x1 - f.x1) < .05) j++;
+      if (f.x1 - f.x0 > .5 && f.z1 - f.z0 > .5) storeys(M, W, fins, b, f, i, j, up, s); i = j;
+    }
+    M.into(g, {edge: P.ink, opacity: .34}); g.add(lines(fins, P.ink, {opacity: .1}));
+    W.into(g, {mat: new T.MeshPhongMaterial({vertexColors: true, side: T.DoubleSide, shininess: 90, specular: "#8fa3b5"}), cast: true});
+  }
+  function storeys(M, W, fins, b, {x0, x1, z0, z1}, from, to, up, s) {
+    const st = b.st, fh = b.fh, H = up(to), low = up(from), last = to === st, bw = x1 - x0, bd = z1 - z0;
     const put = (side, u0, u1, y0, y1, o0, o1, hex) => side === "s" ? M.box(u0, y0, z1 + o0, u1, y1, z1 + o1, hex) : side === "n" ? M.box(u0, y0, z0 - o1, u1, y1, z0 - o0, hex) : side === "e" ? M.box(x1 + o0, y0, u0, x1 + o1, y1, u1, hex) : M.box(x0 - o1, y0, u0, x0 - o0, y1, u1, hex);
     const pane = (side, a, c, y0, y1, o) => W.face(side === "s" ? [[a, y0, z1 + o], [c, y0, z1 + o], [c, y1, z1 + o], [a, y1, z1 + o]] : side === "n" ? [[c, y0, z0 - o], [a, y0, z0 - o], [a, y1, z0 - o], [c, y1, z0 - o]] : side === "e" ? [[x1 + o, y0, c], [x1 + o, y0, a], [x1 + o, y1, a], [x1 + o, y1, c]] : [[x0 - o, y0, a], [x0 - o, y0, c], [x0 - o, y1, c], [x0 - o, y1, a]], P.glass);
-    M.box(x0, 0, z0, x1, H, z1, P.clad, {ao: .86, top: P.slab});
+    M.box(x0, low, z0, x1, H, z1, P.clad, {ao: from ? 1 : .86, top: P.slab});
     const step = Math.max(.55, (bw + bd) / 110);
-    for (let x = x0 + step; x < x1; x += step) for (const z of [z0 - .01, z1 + .01]) fins.push(x, 0, z, x, H, z);
-    for (let z = z0 + step; z < z1; z += step) for (const x of [x0 - .01, x1 + .01]) fins.push(x, 0, z, x, H, z);
-    for (let i = 0; i < st; i++) {
-      const y = i * fh;
+    for (let x = x0 + step; x < x1; x += step) for (const z of [z0 - .01, z1 + .01]) fins.push(x, low, z, x, H, z);
+    for (let z = z0 + step; z < z1; z += step) for (const x of [x0 - .01, x1 + .01]) fins.push(x, low, z, x, H, z);
+    for (let i = from; i < to; i++) {
+      const y = up(i), tall = up(i + 1) - y;
       if (i || !b.house) M.box(x0 - .14, y + (i ? -.16 : 0), z0 - .14, x1 + .14, y + (i ? .14 : .22), z1 + .14, P.slab);
       for (const [side, a, c] of [["s", x0, x1], ["n", x0, x1], ["e", z0, z1], ["w", z0, z1]]) {
         const long = side === "s" || side === "n", bays = Math.max(1, Math.round((c - a) / (long ? 3.3 : 4.2))), bay = (c - a) / bays;
         for (let k = 0; k < bays; k++) {
-          const m = a + (k + .5) * bay, door = i === 0 && side === "s" && k % 2 === 0, ww = Math.min(long ? 1.9 : 1.15, bay * .62), sill = y + (door ? .24 : long && !b.house ? .5 : .95), head = y + Math.min(fh - .42, 2.55);
+          const m = a + (k + .5) * bay, door = i === 0 && side === "s" && k % 2 === 0, ww = Math.min(long ? 1.9 : 1.15, bay * .62), sill = y + (door ? .24 : long && !b.house ? .5 : .95), head = y + Math.min(tall - .42, i ? 2.55 : Math.max(2.55, tall - .9));
           if (head - sill < .5) continue;
           put(side, m - ww / 2 - .09, m + ww / 2 + .09, sill - .09, head + .09, 0, .12, P.slab); pane(side, m - ww / 2, m + ww / 2, sill, head, .135);
           if (ww > 1.3) put(side, m - .035, m + .035, sill, head, .13, .17, P.slab);
@@ -222,7 +232,7 @@ float lowered(vec4 b) {
         }
       }
     }
-    if (b.house) {
+    if (b.house && last) {
       const wide = bw > 13 && bw > bd * 1.25, n = wide ? 2 : 1;
       if (n === 1) M.gable(x0, z0, x1, z1, H, b.rise, bw >= bd, P.slate, P.clad, .45);
       else {const m = (x0 + x1) / 2; M.gable(x0, z0, m, z1, H, b.rise, false, P.slate, P.clad, .3); M.gable(m, z0, x1, z1, H, b.rise, false, P.slate, P.clad, .3)}
@@ -230,11 +240,10 @@ float lowered(vec4 b) {
       if (s.fs > 2.2) {const m = x0 + bw / Math.max(1, Math.round(bw / 3.3)) / 2; M.box(m - 1.5, 2.72, z1, m + 1.5, 2.9, z1 + 1.7, P.slab); for (const x of [m - 1.4, m + 1.3]) M.box(x, 0, z1 + 1.5, x + .1, 2.72, z1 + 1.6, P.slab); M.box(m - 1.5, 0, z1, m + 1.5, .2, z1 + 1.7, P.slab)}
     } else {
       for (const a of [[x0 - .14, z0 - .14, x1 + .14, z0 + .12], [x0 - .14, z1 - .12, x1 + .14, z1 + .14], [x0 - .14, z0, x0 + .12, z1], [x1 - .12, z0, x1 + .14, z1]]) M.box(a[0], H - .1, a[1], a[2], H + .5, a[3], P.slab);
+      if (!last) return;
       if (st > 2 && bw > 9) M.box(x1 - 6, H, z0 + 2, x1 - 2.4, H + 1.9, z0 + 2 + Math.min(4.5, bd * .4), P.slab);
       for (let x = x0 + 1.4; x + 1.9 < x1 - (st > 2 ? 7 : 1); x += 2.2) for (let z = z0 + 1.6; z + 1.4 < z1 - .8; z += 2.6) {W.face([[x, H + .22, z + 1.3], [x + 1.9, H + .22, z + 1.3], [x + 1.9, H + .75, z], [x, H + .75, z]], P.glass); M.line([x, H + .22, z + 1.3], [x + 1.9, H + .22, z + 1.3], [x + 1.9, H + .75, z], [x, H + .75, z], [x, H + .22, z + 1.3])}
     }
-    M.into(g, {edge: P.ink, opacity: .34}); g.add(lines(fins, P.ink, {opacity: .1}));
-    W.into(g, {mat: new T.MeshPhongMaterial({vertexColors: true, side: T.DoubleSide, shininess: 90, specular: "#8fa3b5"}), cast: true});
   }
   function acrylic(g, x0, y0, z0, x1, y1, z1, color, op, edge = .9) {
     const m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), new T.MeshBasicMaterial({color, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, fog: false}));
@@ -256,18 +265,23 @@ float lowered(vec4 b) {
     const curb = s.real ? s.real.place.curb : 2.6;
     if (s.real) real(s.real); else if (s.wait) {const G = new Mesher(); G.flat(-320, -320, 320, 320, 0, P.ground); G.into(g, {cast: false, under: 1})} else district(root, south, w / 2, Math.max(d, 34));
     F.flat(-w / 2, -d, w / 2, 0, .1, P.lawn);
-    let drawn = 0, back = -d + .8;
+    // Landscaped strips come off first: parking and its lane stay inside them.
+    const E = s.edge || {left: 0, right: 0, rear: 0}, ml = Math.max(.8, E.left), mr = Math.max(.8, E.right), mb = Math.max(.8, E.rear);
+    let drawn = 0, back = -d + mb, end = -d;
     const stop = b ? b.z0 - 1 : -fs;
     if (s.cars) {
-      const cols = Math.floor((w - 1.6) / 2.7), pads = []; let rows = 0;
-      while (cols > 0 && drawn < s.cars && back + 5.5 <= stop) {for (let i = 0; i < cols && drawn < s.cars; i++, drawn++) pads.push([-w / 2 + .8 + i * 2.7, back]); rows++; back += rows % 2 ? 11.5 : 5.5}
+      const cols = Math.floor((w - ml - mr) / 2.7), pads = []; let rows = 0;
+      while (cols > 0 && drawn < s.cars && back + 5.5 <= stop) {for (let i = 0; i < cols && drawn < s.cars; i++, drawn++) pads.push([-w / 2 + ml + i * 2.7, back]); rows++; back += rows % 2 ? 11.5 : 5.5}
       if (pads.length) {
-        const end = Math.min(stop + .4, pads.at(-1)[1] + (rows % 2 ? 11.2 : 5.7)); F.flat(-w / 2 + .5, -d + .5, w / 2 - .5, end, .14, P.pave);
-        if (b && right - b.x1 >= 2.6) F.flat(Math.max(b.x1 + .3, right - 3.6), end, right - .25, curb, .135, P.pave); else if (!b) F.flat(right - 4, end, right - .5, curb, .135, P.pave);
+        end = Math.min(stop + .4, pads.at(-1)[1] + (rows % 2 ? 11.2 : 5.7)); F.flat(-w / 2 + ml - .3, -d + mb - .3, w / 2 - mr + .3, end, .14, P.pave);
+        const lane = Math.max(3.4, s.road || 0); if (b && right - b.x1 >= 2.6) F.flat(Math.max(b.x1 + .3, right - .25 - lane), end - .05, right - .25, curb, .135, P.pave); else if (!b) F.flat(right - 4, end, right - .5, curb, .135, P.pave);
         for (const [x, z] of pads) L.line([x, .17, z], [x, .17, z + 5.4]); const [x, z] = pads.at(-1); L.line([x + 2.7, .17, z], [x + 2.7, .17, z + 5.4]);
         pads.forEach(([x, z], i) => i * 7 % 5 < 3 && car(L, x + 1.35, z + 2.75, false));
       }
     }
+    // Shrubs fill the strips: along the whole line where the bylaw asks for it, else only beside the parking.
+    const hedge = (x0, z0, x1, z1, wide) => {const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.9)); for (let i = 0; i <= n; i++) for (let k = 0; k < (wide > 2 ? 2 : 1); k++) {const o = (k - .5) * 1.1 * (wide > 2), a = (i + k * .5) / (n + .5); t.push([x0 + (x1 - x0) * a + (z1 !== z0 ? o : 0), z0 + (z1 - z0) * a + (x1 !== x0 ? o : 0), .52 + (i * 7 + k * 3) % 5 * .05])}};
+    if (s.edge) {const to = drawn ? end : -d + mb; if (E.rear) hedge(-w / 2 + 1, -d + E.rear / 2, w / 2 - 1, -d + E.rear / 2, E.rear); if (E.left && to > -d + mb) hedge(-w / 2 + E.left / 2, -d + mb, -w / 2 + E.left / 2, to, E.left); if (E.right && to > -d + mb) hedge(w / 2 - E.right / 2, -d + mb, w / 2 - E.right / 2, to, E.right)}
     F.into(g, {cast: false, under: 2}); L.into(g, {edge: P.line, opacity: .9});
     if (!drawn && d - (b ? fs + b.z1 - b.z0 : 0) > 8) t.push([-w * .3, -d + 3.4, 2.3], [w * .28, -d + 4.2, 2.7], [0, -d + 2.8, 1.8]);
     if (fs >= 3.5) {t.push([-w / 2 + 1.9, -1.9, 1.35]); if (w > 20 && !drawn) t.push([w / 2 - 2, -1.9, 1.45])}
@@ -277,7 +291,7 @@ float lowered(vec4 b) {
     const ex0 = -w / 2 + ss, ex1 = w / 2 - ss2, ez0 = -d + rs, ez1 = -fs;
     if (ex1 > ex0 && ez1 > ez0) {
       g.add(lines(loop(ex0, ez0, ex1, ez1, .24), P.accent, {dash: .9, over: true, opacity: .9}));
-      if (s.maxH && show.envelope) {acrylic(g, ex0, .24, ez0, ex1, s.maxH, ez1, P.accent, .055); label(ex0, s.maxH, ez1, `${s.maxHText} height limit`, "acc")}
+      if (s.maxH && show.envelope) {s.env.forEach((e, i) => e.x1 > e.x0 && e.z1 > e.z0 && acrylic(g, e.x0, i ? e.y0 : .24, e.z0, e.x1, e.y1, e.z1, P.accent, .055)); const e = s.env.filter(e => e.x1 > e.x0 && e.z1 > e.z0).at(-1) || s.env[0]; label(e.x0, e.y1, e.z1, s.maxHText, "acc")}
     }
     if (b && s.maxH && b.top > s.maxH + .01) acrylic(g, b.x0 - .3, s.maxH, b.z0 - .3, b.x1 + .3, b.top, b.z1 + .3, P.bad, .4);
     // Dimension lines, drawn over everything like a marked-up drawing.

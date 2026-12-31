@@ -15,7 +15,7 @@ A zoning feasibility assistant. Ask a zoning bylaw questions in plain English, a
 ## What it does
 
 - **Ask the bylaw:** Claude looks up the rules and answers with citations. Citations it never looked up are flagged.
-- **What fits on a lot:** drag the lot size and see it redrawn, with maximum units, the binding rule, the working for each rule, and the same lot in other zones.
+- **What fits on a lot:** drag the lot size and see it redrawn, with maximum units, the binding rule, the working for each rule, and the same lot in other zones. The count allows for landscaped strips, step-backs on upper floors, back yards, amenity area, private roads and shop space, so it asks about residential lots next door, the street width and back doors where they matter.
 - **Check a building:** each rule passed, or missed and by how much.
 - **Many lots and what-ifs:** total capacity from a CSV, before and after changing one rule.
 - **Real surroundings:** the lot sits among real downtown Barrie buildings and streets. Load your own map as GeoJSON to use another place.
@@ -61,7 +61,7 @@ The page uses `static/engine.js`, a copy of the calculator that responds while y
 ## Add a municipality
 
 1. Load the text (needs `pdftotext`, from the `poppler-utils` package): `python -m app.ingest bylaw.pdf --slug orillia --name "City of Orillia" --source URL --consolidated YYYY-MM-DD`. Use `--first-page` to skip the table of contents.
-2. Transcribe each zone into `data/<slug>/zones.json`, using `data/barrie/zones.json` as the pattern. Use `forms` where limits differ by building type. Every value needs its section number, and loading fails if that section does not exist.
+2. Transcribe each zone into `data/<slug>/zones.json`, using `data/barrie/zones.json` as the pattern. Use `forms` where limits differ by building type. Every value needs its section number, and loading fails if that section does not exist. `STANDARDS` in `app/engine.py` lists the rules the calculator knows. Put any other rule that could lower the count in `not_modelled`, and the page will say so.
 3. Have a planner check every value, then set `status` to `verified` in `meta.json`.
 4. Add questions in `evals/<slug>.json`.
 5. Optional: `python -m app.fetch_map <slug> <longitude> <latitude>` downloads real buildings for the 3D view. It needs `pip install pyarrow shapely`.

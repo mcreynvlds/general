@@ -41,12 +41,16 @@ def test_js_and_python_agree(slug):
         cases.append({
             "zone": rnd.choice(zones),
             "site": {"lot_area_m2": rnd.choice([rnd.randint(1, 60) * 100, rnd.uniform(50, 6000)]),
-                     "frontage_m": maybe(round(rnd.uniform(5, 80), 1)), "depth_m": None},
-            "assume": {"avg_unit_m2": rnd.choice([35, 75, 120]), "surface_parking": rnd.random() < 0.7},
+                     "frontage_m": maybe(round(rnd.uniform(5, 80), 1)), "depth_m": None,
+                     "homes_left": rnd.random() < 0.5, "homes_right": rnd.random() < 0.5, "homes_rear": rnd.random() < 0.5,
+                     "street_width_m": rnd.choice([12, 20, 26, 36])},
+            "assume": {"avg_unit_m2": rnd.choice([35, 75, 120]), "surface_parking": rnd.random() < 0.7,
+                       "back_doors": rnd.choice([None, True, False])},
             "proposal": {"units": maybe(rnd.randint(0, 40)), "storeys": maybe(rnd.randint(1, 9)),
                          "height_m": maybe(rnd.randint(3, 30)), "footprint_m2": maybe(rnd.randint(50, 900)),
                          "gfa_m2": maybe(rnd.randint(50, 6000)), "parking_spaces": maybe(rnd.randint(0, 40)),
-                         "landscaped_m2": maybe(rnd.randint(0, 900))}})
+                         "landscaped_m2": maybe(rnd.randint(0, 900)), "amenity_m2": maybe(rnd.randint(0, 400)),
+                         "shops_m2": maybe(rnd.randint(0, 900))}})
     out = node("c.map(x=>[E.feasibility(x.zone,x.site,x.assume),E.check(x.zone,x.site,x.proposal)])", cases)
     for c, (fj, cj) in zip(cases, out, strict=True):
         site = Site(**c["site"])
@@ -54,6 +58,7 @@ def test_js_and_python_agree(slug):
         assert fj["max_units"] == fp["max_units"] and fj["binding"] == fp["binding"], c
         assert fj["parking_required"] == fp["parking_required"]
         assert len(fj["not_evaluated"]) == len(fp["not_evaluated"])
+        assert fj["storeys"] == fp["storeys"] and (fj["footprint_m2"] or 0) == pytest.approx(fp["footprint_m2"] or 0)
         key = lambda l: (l["rule"], l["max_units"], l["sections"])  # noqa: E731
         assert [key(x) for x in fj["limits"]] == [key(x) for x in fp["limits"]]
         assert [x["status"] for x in fj["lot_conformity"]] == [x["status"] for x in fp["lot_conformity"]]

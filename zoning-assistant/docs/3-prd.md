@@ -35,6 +35,7 @@
 | S4 | Address to zone lookup | Correct zone from municipal open data | Not started. Addresses named in property-specific provisions can be searched |
 | S5 | Site-specific exceptions and overlays | Exception rules override the base zone | Text searchable, and the page says how many provisions change each zone. Not applied to the numbers |
 | S6 | Real surroundings in the 3D view | Lot sits on a real street among real buildings; accepts a GeoJSON map | Built for downtown Barrie |
+| S7 | Rules about space on the lot | Strips, step-backs, back yards, private roads, shop space and ground-level amenity area come off the count | Built for every Barrie zone entered |
 | **Could have** | | | |
 | C1 | Provincial overrides (Ontario additional residential unit rules) | Applied on top of the bylaw, with citations | Not started |
 | C2 | PDF feasibility report | Includes working, citations and gaps | Not started |
@@ -43,7 +44,7 @@
 ## Quality requirements
 
 - **Accuracy:** launch gates are in [metrics](5-success-metrics.md).
-- **Speed:** calculator results in under 1 second. Measured: 5,000 lots in about 0.1 s of engine time. AI answer time has not been measured.
+- **Speed:** calculator results in under 1 second. Measured: 5,000 lots in about 0.4 s of engine time. AI answer time has not been measured.
 - **Privacy:** questions go to the Claude API and may contain addresses or deal details. Say so before launch. The server stores no questions.
 - **Accessibility:** WCAG 2.1 AA is the target; a full audit has not been done.
 - **Security:** there is no login or rate limit, so do not expose it publicly as is. Each question costs money.
@@ -51,9 +52,11 @@
 ## Known limits of the calculation
 
 - Lots are treated as rectangles with interior side yards. Corner lots, easements, slopes and conservation limits are ignored.
-- All floor area is treated as residential, which overstates mixed-use sites. Zones can carry a note that says so.
+- Floor area is treated as homes, less any share the bylaw reserves for shops. Extra commercial space a developer chooses to add is not taken off.
+- Residential lots are assumed next door on every side, and the street allowance is assumed to be 20 m wide, until someone says otherwise. Both are the cautious choice.
 - Height is converted at 3 m per storey by default.
-- Rules that depend on a building's design (step-backs, amenity area, commercial share, landscaped strips) are listed beside the result but not measured, so the real count can be lower.
+- Landscaped strips, step-backs, back yards, amenity area, private roads and shop floor space are measured with simple shapes: a rectangular lot, one building, parking behind it. A site plan can lose a little more space to corners and turning.
+- **Check a design** compares totals only. It cannot tell where things sit on the lot, so it lists setbacks, strips and step-backs as not checked.
 - The map is scenery. It does not carry zoning, and moving the lot does not change the zone. Buildings without a recorded height are drawn 6 m tall.
 - Net and gross hectare definitions differ between bylaws and must be checked when loading data.
 
@@ -61,7 +64,7 @@
 
 | Stage | Exit condition |
 | --- | --- |
-| 0. Prototype | Runs end to end on fictional data. Done |
+| 0. Prototype | Runs end to end on test data. Done |
 | 1. Barrie data (now) | Residential zones transcribed (done), eval extended to Barrie (done), planner-checked (**not done**) |
 | 2. Interviews and pilot | 12 interviews done; 5 builders use it on real lots |
 | 3. Municipal pilot | One planning department tests inquiries and one what-if |
@@ -75,7 +78,12 @@ These are readings of the Barrie bylaw that a planner could disagree with:
 3. **RM3 frontage (s. 14.5.6):** read as per lot, except back-to-back townhouses, where it is per home.
 4. **NMU:** the front yard for homes at street level, and the parking rate.
 5. **C1:** the 3 m landscaped strip for apartments (s. 6.3.7.1) is applied to every apartment.
-6. **Rear neighbours:** larger yards beside residential zones are noted, not assumed.
+6. **Next to residential lots:** the wider yards and strips apply wherever the person says a residential lot adjoins, and by default on every side.
+7. **Step-backs in MU1 and MU2 (s. 5.4.3.1):** the 45 degree plane is measured from the front and rear yard lines, and every step is at least 3 m.
+8. **Shops in C1-1 and C1-2 (s. 6.3.2):** "50% of lot area" is read as ground covered by commercial uses. Where the yards leave less than that, the count is 0.
+9. **Back doors (s. 5.3.3.2):** the 7 m of landscaping is as wide as the home, on top of all other landscaping. It is assumed for townhouses and off for apartments.
+10. **Private road (s. 5.2.5.2):** 6.4 m wide, from the street to the back of the building.
+11. **Amenity area in MU, NMU and RM3:** balconies, roofs or indoor space can meet it, so it does not lower the count.
 
 ## Open questions
 

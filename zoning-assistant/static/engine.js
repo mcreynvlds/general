@@ -3,22 +3,70 @@
 (root => {
   const EPS = 1e-9, HA = 10000;
   const floor = x => Math.max(0, Math.floor(x + EPS)), ceil = x => Math.ceil(x - EPS);
-  const DEFAULTS = {avg_unit_m2: 75, efficiency: .85, storey_height_m: 3, surface_parking: true, parking_m2_per_space: 30};
+  const DEFAULTS = {avg_unit_m2: 75, efficiency: .85, storey_height_m: 3, surface_parking: true, parking_m2_per_space: 30, back_doors: null};
   const n = x => x.toLocaleString("en-CA", {maximumFractionDigits: 1});
   const rules = z => ({v: k => z.standards[k]?.value ?? null, s: (...ks) => [...new Set(ks.filter(k => z.standards[k]).map(k => z.standards[k].section))].sort()});
 
-  function envelope(z, site) {
-    const r = rules(z), yards = ["front_setback_m", "rear_setback_m", "side_setback_m"], opts = [];
-    if (r.v("max_lot_coverage") !== null) opts.push([site.lot_area_m2 * r.v("max_lot_coverage"), r.s("max_lot_coverage"), "lot coverage"]);
-    if (site.frontage_m && yards.every(k => r.v(k) !== null)) {
-      const depth = site.depth_m ?? site.lot_area_m2 / site.frontage_m;
-      opts.push([Math.max(0, site.frontage_m - r.v("side_setback_m") - (r.v("side_setback_2_m") ?? r.v("side_setback_m"))) * Math.max(0, depth - r.v("front_setback_m") - r.v("rear_setback_m")), r.s(...yards, "side_setback_2_m"), "setbacks"]);
-    }
-    return opts.length ? opts.reduce((a, b) => b[0] < a[0] ? b : a) : [null, [], ""];
+  const BAND = 5, STEP = 3, YARDS = ["front_setback_m", "rear_setback_m", "side_setback_m"], STRIPS = ["lot_edge_buffer_m", "home_buffer_m", "parking_buffer_m"];
+  const STEPS = ["front_step_row", "rear_step_m", "all_step_row", "step_over_storeys", "street_wall_m", "front_band_share"];
+  // Rules about where things sit on the lot. A list of totals for a building can't show whether they are met.
+  const LAYOUT = ["front_step_row", "rear_step_m", "all_step_row", "street_wall_m", "front_band_share", "max_front_paving", "parking_buffer_m", "lot_edge_buffer_m", "home_buffer_m", "exit_yard_m", "private_road_m", "ground_floor_m"];
+  const SPACE = new Set([...LAYOUT, "ground_amenity_per_unit_m2", "amenity_per_unit_m2", "amenity_over_units"]);
+  const sum = l => l.reduce((a, b) => a + b, 0), union = (...l) => [...new Set(l.flat())].sort();
+  // How far a floor stands back when it rises "over" metres above where a 45 degree plane starts.
+  const step = (back, over) => over <= back + EPS ? back : Math.max(back + STEP, over);
+
+  // Width of the landscaped strip along each side of the lot: [along the whole line, only beside parking].
+  const strip = (r, homes, spaces) => [Math.max(r.v("lot_edge_buffer_m") || 0, homes ? r.v("home_buffer_m") || 0 : 0), homes && spaces > 4 ? r.v("parking_buffer_m") || 0 : 0];
+  const strips = (z, site, spaces) => Object.fromEntries(["left", "right", "rear"].map(k => [k, Math.max(...strip(rules(z), site["homes_" + k] ?? true, spaces))]));
+
+  // Yards, and the area each storey can have once coverage, yards and step-backs are taken off.
+  function envelope(z, site, a) {
+    const r = rules(z), g0 = Math.max(r.v("ground_floor_m") || 0, a.storey_height_m), tall = [];
+    if (r.v("max_storeys") !== null) tall.push(Math.trunc(r.v("max_storeys")));
+    if (r.v("max_height_m") !== null) tall.push(r.v("max_height_m") + EPS < g0 ? 0 : 1 + floor((r.v("max_height_m") - g0) / a.storey_height_m));
+    const storeys = tall.length ? Math.min(...tall) : null, share = r.v("max_lot_coverage"), cover = share === null ? null : site.lot_area_m2 * share;
+    const out = {storeys, plates: null, by: "lot coverage", sections: r.s("max_lot_coverage"), yards: null, floors: [], ground: g0};
+    if (site.frontage_m && YARDS.every(k => r.v(k) !== null)) {
+      const w = site.frontage_m, d = site.depth_m, edge = r.v("lot_edge_buffer_m") || 0, row = r.v("all_step_row");
+      const yard = (key, homes, other = null) => {
+        let base = other ?? r.v(key);
+        if (homes) base = Math.max(r.v(key.replace("_m", "_homes_m")) ?? base, r.v("home_buffer_m") || 0);
+        return Math.max(base, edge);
+      };
+      const y = out.yards = {front: r.v("front_setback_m"), rear: yard("rear_setback_m", site.homes_rear), left: yard("side_setback_m", site.homes_left),
+        right: Math.max(yard("side_setback_m", site.homes_right, r.v("side_setback_2_m")), r.v("private_road_m") || 0)};
+      const plates = count => {
+        let front = 0, rear = 0, side = 0; const floors = [];
+        for (let i = 0; i < count; i++) {
+          const top = g0 + i * a.storey_height_m; let v;
+          if ((v = r.v("front_step_row")) !== null) front = step(front, top - v * site.street_width_m);
+          if ((v = r.v("rear_step_m")) !== null) rear = step(rear, top - v);
+          if (row !== null && count > (r.v("step_over_storeys") || 0)) front = rear = side = step(side, top - row * site.street_width_m);
+          let f = y.front + front;
+          if ((v = r.v("street_wall_m")) !== null && top > v + EPS) f = Math.max(f, BAND);
+          const width = Math.max(0, w - y.left - y.right - 2 * side), depth = Math.max(0, d - f - y.rear - rear); let area = width * depth;
+          if ((v = r.v("front_band_share")) !== null) area -= Math.max(0, width - v * w) * Math.min(depth, Math.max(0, BAND - f));
+          floors.push({top, front: f, rear: y.rear + rear, left: y.left + side, right: y.right + side, area});
+        }
+        return floors;
+      };
+      if (storeys) {
+        const size = fl => Math.round(sum(fl.map(x => x.area)) * 1e6), counts = row !== null ? Array.from({length: storeys}, (_, i) => i + 1) : [storeys];
+        const floors = counts.map(plates).reduce((p, q) => size(q) > size(p) ? q : p);
+        while (floors.length > 1 && floors.at(-1).area <= EPS && floors[0].area > EPS) floors.pop();
+        if (cover === null || floors[0].area <= cover) {out.by = "setbacks"; out.sections = r.s(...YARDS, "side_setback_2_m", "side_setback_homes_m", "rear_setback_homes_m", "private_road_m", "lot_edge_buffer_m", "home_buffer_m")}
+        out.floors = floors; out.plates = floors.map(x => cover === null ? x.area : Math.min(x.area, cover)); out.storeys = floors.length;
+        out.sections = union(out.sections, r.s(...STEPS));
+      }
+    } else if (cover !== null && storeys) out.plates = Array(storeys).fill(cover);
+    return out;
   }
 
-  function feasibility(z, site, assume = {}) {
-    if (!(site.lot_area_m2 > 0 && isFinite(site.lot_area_m2))) throw Error("Lot area must be above zero");
+  function feasibility(z, given, assume = {}) {
+    if (!(given.lot_area_m2 > 0 && isFinite(given.lot_area_m2))) throw Error("Lot area must be above zero");
+    const site = {...given, depth_m: given.depth_m ?? (given.frontage_m ? given.lot_area_m2 / given.frontage_m : null), street_width_m: given.street_width_m ?? 20};
+    for (const k of ["homes_left", "homes_right", "homes_rear"]) site[k] = given[k] ?? true;
     const a = {...DEFAULTS, ...assume}, r = rules(z), area = site.lot_area_m2, gross = a.avg_unit_m2 / a.efficiency;
     const limits = [], missing = [];
     const cap = (rule, units, sections, working, assumed = false) => limits.push({rule, max_units: floor(units), sections, working, assumed});
@@ -31,33 +79,58 @@
       else missing.push("Frontage per unit (needs the lot frontage)");
     }
     if (!limits.length) missing.push("Direct unit or density limit");
-    if ((v = r.v("max_fsi")) !== null) cap("Floor space index", area * v / gross, r.s("max_fsi"), `${n(area)} m² × ${v} ÷ ${n(gross)} m² gross per unit`, true);
-    else missing.push("Floor space index");
 
-    const tall = [];
-    if (r.v("max_storeys") !== null) tall.push(r.v("max_storeys"));
-    if (r.v("max_height_m") !== null) tall.push(floor(r.v("max_height_m") / a.storey_height_m));
-    const storeys = tall.length ? Math.min(...tall) : null;
-    const [fp, fpSections, fpBy] = envelope(z, site);
+    const shape = envelope(z, site, a), {storeys} = shape; let {plates} = shape;
+    // Floors above a step-back are smaller, so a building counts as this many full storeys.
+    const full = plates && plates[0] > EPS ? sum(plates) / plates[0] : storeys || 0, shopFloor = r.v("min_shops_ground") || 0, shops = r.s("min_shops_ground", "min_shops_lot");
+    const shopLot = (r.v("min_shops_lot") || 0) * area;
+    if ((v = r.v("max_fsi")) !== null) {
+      const homes = (area * v - shopLot) * (full ? 1 - shopFloor / full : 1);
+      cap("Floor space index", Math.max(0, homes) / gross, union(r.s("max_fsi"), shops), `${n(area)} m² × ${v}${shops.length ? `, less ${n(area * v - homes)} m² of shops,` : ""} ÷ ${n(gross)} m² gross per unit`, true);
+    } else missing.push("Floor space index");
     if (storeys === null) missing.push("Building height");
-    if (fp === null) missing.push("Building footprint");
-    else if (!site.frontage_m) missing.push("Setbacks (needs the lot frontage)");
-    if (storeys !== null && fp !== null) cap("Building envelope", fp * storeys / gross, [...new Set([...fpSections, ...r.s("max_height_m", "max_storeys")])].sort(),
-      `${n(fp)} m² footprint, set by ${fpBy}, × ${storeys} storeys ÷ ${n(gross)} m² gross per unit`, true);
+    if (plates === null && storeys !== 0) missing.push("Building footprint");
+    if (!site.frontage_m && [...YARDS, ...STRIPS, ...STEPS, "private_road_m", "max_front_paving"].some(k => r.v(k) !== null)) missing.push("Setbacks, landscaped strips and step-backs (need the lot frontage)");
+    if (plates !== null || storeys === 0) {
+      plates ??= [0];
+      const taken = Math.max(shopFloor * plates[0], shopLot), even = Math.max(...plates) - Math.min(...plates) < 1;
+      // Shops that must cover more of the lot than the yards leave free can't be built, and nor can homes above them.
+      const fitsShops = shopLot <= plates[0] + EPS;
+      cap("Building envelope", fitsShops ? Math.max(0, sum(plates) - taken) / gross : 0, union(shape.sections, r.s("max_height_m", "max_storeys", "ground_floor_m"), shops),
+        !fitsShops ? `Shops must cover ${n(shopLot)} m² of the lot, but there is room for only ${n(plates[0])} m² of building` : (even ? `${n(plates[0])} m² footprint, set by ${shape.by}, × ${storeys} storeys` : `${n(sum(plates))} m² over ${storeys} storeys, from ${n(plates[0])} m² at the ground to ${n(plates.at(-1))} m² at the top`)
+        + (shops.length ? `, less ${n(taken)} m² of shops,` : "") + ` ÷ ${n(gross)} m² gross per unit`, true);
+    }
 
-    const ratio = r.v("parking_per_unit");
+    const ratio = r.v("parking_per_unit"), surface = a.surface_parking && ratio !== null; 
     if (ratio === null) missing.push("Parking");
-    else if (a.surface_parking && storeys) {
-      const usable = area * (1 - (r.v("min_landscaped") || 0));
-      const share = r.v("max_parking_coverage");
-      const fits = u => {
-        const parking = ceil(u * ratio) * a.parking_m2_per_space;
-        return u * gross / storeys + parking <= usable + EPS && (share === null || parking <= area * share + EPS);
+    const groundKeys = ["min_landscaped", ...STRIPS, "max_front_paving", "ground_amenity_per_unit_m2", "exit_yard_m", "private_road_m"];
+    if (storeys && full > shopFloor && (surface || r.s(...groundKeys).length)) {
+      const w = site.frontage_m, d = site.depth_m, y = shape.yards, doors = a.back_doors ?? !!z.back_doors;
+      // A back door in a townhouse is as wide as the home. Elsewhere only the ground-floor homes have one.
+      const [door, perDoor] = z.back_doors === "every home" ? [Math.sqrt(gross / full), 1] : [Math.sqrt(a.avg_unit_m2), storeys];
+      // Square metres of the lot that u homes use up, by purpose.
+      const use = u => {
+        const building = Math.max(shopLot, (u * gross + shopLot) / (full - shopFloor)), spaces = surface ? ceil(u * ratio) : 0, parking = spaces * a.parking_m2_per_space;
+        let edges = 0, front = 0, road = 0;
+        if (w) {
+          const rear = Math.max(...strip(r, site.homes_rear, spaces)); edges = rear * w;
+          for (const homes of [site.homes_left, site.homes_right]) {
+            const [whole, beside] = strip(r, homes, spaces); edges += Math.max(whole * (d - rear), beside * Math.min(d - rear, parking / w));
+          }
+          front = (1 - (r.v("max_front_paving") ?? 1)) * (r.v("front_setback_m") || 0) * w;
+          if (y && r.v("private_road_m")) road = r.v("private_road_m") * Math.min(d, y.front + building / Math.max(1, w - y.left - y.right));
+        }
+        const exits = doors ? ceil(u / perDoor) * (r.v("exit_yard_m") || 0) * door : 0, amenity = (r.v("ground_amenity_per_unit_m2") || 0) * u;
+        return {building, spaces, parking, road, green: Math.max((r.v("min_landscaped") || 0) * area, edges + front + amenity) + exits};
       };
-      let u = floor(usable / (gross / storeys + ratio * a.parking_m2_per_space));
-      while (u && !fits(u)) u--;
-      cap("Surface parking fit", u, r.s("parking_per_unit", "min_landscaped", "max_parking_coverage"),
-        `${n(usable)} m² left after landscaping, shared by the building and ${ratio} parking ${ratio === 1 ? "space" : "spaces"} per unit` + (share === null ? "" : `, with parking on at most ${n(share * 100)}% of the lot`), true);
+      const share = r.v("max_parking_coverage"), fits = u => {const q = use(u); return q.building + q.parking + q.green + q.road <= area + EPS && (share === null || q.parking <= area * share + EPS)};
+      // Every part grows with u, so the largest u that fits can be found by halving.
+      let u = 0, over = floor(area * full / gross) + 1;
+      while (over - u > 1) {const mid = Math.floor((u + over) / 2); if (fits(mid)) u = mid; else over = mid}
+      const q = use(u);
+      cap(surface ? "Surface parking fit" : "Open space fit", u, union(surface ? r.s("parking_per_unit", "max_parking_coverage") : [], r.s(...groundKeys.filter(k => k !== "exit_yard_m" || doors)), shops),
+        `At ${u} ${u === 1 ? "home" : "homes"}: ${n(Math.round(q.building))} m² of building, ${surface ? `${n(Math.round(q.parking))} m² for ${q.spaces} parking ${q.spaces === 1 ? "space" : "spaces"}, ` : ""}${n(Math.round(q.green))} m² of landscaping${q.road ? ` and ${n(Math.round(q.road))} m² of private road` : ""}, on a ${n(area)} m² lot`
+        + (surface && share !== null ? `, with parking on at most ${n(share * 100)}% of it` : ""), true);
     }
     const conformity = [];
     for (const [key, actual, rule] of [["min_lot_area_m2", area, "Lot area"], ["min_frontage_m", site.frontage_m ?? null, "Lot frontage"]]) {
@@ -69,7 +142,7 @@
     const best = limits.length ? limits[0].max_units : null;
     return {zone: z.code, max_units: best, binding: limits.filter(l => l.max_units === best).map(l => l.rule), limits, lot_conformity: conformity,
       parking_required: best !== null && ratio !== null ? ceil(best * ratio) : null, net_density_uph: best === null ? null : best / area * HA,
-      not_evaluated: [...missing, ...(z.not_modelled || [])], notes: z.notes || [], storeys, footprint_m2: fp, gross_per_unit: gross};
+      not_evaluated: [...missing, ...(z.not_modelled || [])], notes: z.notes || [], storeys, footprint_m2: plates ? plates[0] : null, gross_per_unit: gross, shape};
   }
 
   function check(z, site, p) {
@@ -98,8 +171,11 @@
     add("min_landscaped", "Landscaped space", pct(r.v("min_landscaped")), share(p.landscaped_m2), false, "%");
     const ratio = r.v("parking_per_unit");
     if (ratio !== null && has(p.units)) add("parking_per_unit", "Parking spaces", ceil(p.units * ratio), p.parking_spaces, false);
+    for (const k of ["ground_amenity_per_unit_m2", "amenity_per_unit_m2"]) if (r.v(k) !== null && has(p.units) && p.units > (r.v("amenity_over_units") || 0)) add(k, "Amenity area", r.v(k) * p.units, p.amenity_m2, false, " m²");
+    if (r.v("min_shops_ground") !== null && has(p.footprint_m2)) add("min_shops_ground", "Shops or services", r.v("min_shops_ground") * p.footprint_m2, p.shops_m2, false, " m²");
+    if (r.v("min_shops_lot") !== null) add("min_shops_lot", "Shops or services", r.v("min_shops_lot") * area, p.shops_m2, false, " m²");
     const failed = checks.filter(c => c.status === "fail").map(c => c.rule), unknown = checks.filter(c => c.status === "not provided").map(c => c.rule);
-    return {result: failed.length ? "does not comply" : unknown.length || !checks.length ? "incomplete" : "complies with the rules checked", failed, not_provided: unknown, checks};
+    return {layout: LAYOUT.filter(k => z.standards[k]), result: failed.length ? "does not comply" : unknown.length || !checks.length ? "incomplete" : "complies with the rules checked", failed, not_provided: unknown, checks};
   }
 
   // The highest yield among a zone's building types; ties keep the bylaw's order.
@@ -151,7 +227,7 @@
   function search(sections, query, k = 5, {exceptions = "", zones = []} = {}) {
     const {docs, df, average} = index(sections), text = query.toLowerCase(), q = queryWords(query), address = text.match(ADDRESS)?.[0], wanted = address || /\bsp\b/.test(text), meaning = MEANING.test(text);
     const named = new Set(text.match(/[a-z0-9-]+/g)), cited = new Map();
-    for (const z of zones) for (const r of Object.values(z.standards)) cited.set(r.section, cited.get(r.section) || named.has(z.base.toLowerCase()) || named.has(z.code.toLowerCase()));
+    for (const z of zones) for (const [k, r] of Object.entries(z.standards)) if (!SPACE.has(k)) cited.set(r.section, cited.get(r.section) || named.has(z.base.toLowerCase()) || named.has(z.code.toLowerCase()));
     return docs.map((d, i) => {
       const s = sections[i], id = s.section.toLowerCase(); let score = 0;
       for (const [w, weight] of q) {
@@ -166,6 +242,6 @@
       return [score, i];
     }).filter(x => x[0]).sort((x, y) => y[0] - x[0] || x[1] - y[1]).slice(0, k).map(x => sections[x[1]]);
   }
-  const api = {feasibility, best, check, withChange, shares, amend, search, words, queryWords};
+  const api = {feasibility, best, check, strips, withChange, shares, amend, search, words, queryWords};
   if (typeof module !== "undefined") module.exports = api; else root.Zoning = api;
 })(this);
