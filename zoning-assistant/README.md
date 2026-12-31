@@ -15,12 +15,13 @@ A zoning feasibility assistant. Ask a zoning bylaw questions in plain English, a
 ## What it does
 
 - **Ask the bylaw:** Claude looks up the rules and answers with citations. Citations it never looked up are flagged.
-- **What fits on a lot:** drag the lot size and see it redrawn, with maximum units, the binding rule, the working for each rule, and the same lot in other zones. The count allows for landscaped strips, step-backs on upper floors, back yards, amenity area, private roads and shop space, so it asks about residential lots next door, the street width and back doors where they matter.
+- **What fits on a lot:** the maximum for the property as the City has it on file, or for a lot size you set where there is no map. It comes with the binding rule, the working for each rule, and the same lot in other zones. The count allows for landscaped strips, step-backs on upper floors, back yards, amenity area, private roads and shop space, so it asks about residential lots next door, the street width and back doors where they matter.
 - **Works without Claude:** on a plain web host, the page answers from its own copy of the bylaw: the numbers for a zone, permitted uses, definitions, what fits on a lot, and otherwise the closest passages word for word.
 - **Your own files:** add a PDF or text file and questions search it too. Files are read and stored in the person's browser. When Claude answers, it gets only the matching passages.
 - **Check a building:** each rule passed, or missed and by how much.
 - **Many lots and what-ifs:** total capacity from a CSV, before and after changing one rule.
-- **Any address in Barrie:** type an address, or drag the building to a spot. The page says which zone applies, with any special provision or hold, and takes the lot size from the City's property map. The zone is stored with the address, so it still shows when the 3D view or the map can't.
+- **Any address in Barrie:** type an address, or drag the building to a spot. The page says which zone applies, with any special provision or hold, and takes the lot's outline and size from the City's property map. The zone is stored with the address, so it still shows when the 3D view or the map can't.
+- **What a building sits on:** drag the building to move it, or its dot to resize it. The page names the address or addresses under it and says when it goes beyond one lot, passes a setback or covers too much of the lot. The maximum never changes with the building, only with the lot.
 - **Real surroundings:** the lot sits among real Barrie buildings and streets, loaded one area at a time. Load your own map as GeoJSON to use another place.
 
 ## Run it
@@ -58,7 +59,7 @@ The page uses `static/engine.js`, a copy of the calculator that responds while y
 - **Text:** all 1,099 sections of the July 31, 2026 consolidation, searchable, including property-specific provisions.
 - **Numbers:** 16 zones (R1 to R5, RM1, RM1-SS, RM2, RM2-TH, RM3, RA1, RA2, MU1, MU2, NMU, C1), split into 35 building types or height classes where the limits differ.
 - **Not entered:** RH, C2 to C5, industrial, institutional, open space and agricultural zones.
-- **Zoning map, addresses and lot sizes:** 4,330 zones and 51,270 addresses from the City's open data. Contains information licensed under the Open Government Licence – Barrie.
+- **Zoning map, addresses and property lines:** 4,330 zones, 51,270 addresses and 50,027 property outlines from the City's open data. Contains information licensed under the Open Government Licence – Barrie.
 - **Not applied:** property-specific provisions. The page names the ones on a property and links to their text, but the numbers are the standard ones for the zone. Land still under the Innisfil, Springwater or Oro-Medonte bylaws, or the Allandale permit bylaw, is named as such and gets no numbers.
 - **Buildings and streets:** © OpenStreetMap contributors, Overture Maps Foundation (ODbL). Buildings with no recorded height are drawn 6 m tall.
 

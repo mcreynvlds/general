@@ -1,12 +1,12 @@
 // The 3D massing model. It draws only numbers handed to it by app.js.
 // Axes in metres: x runs along the street, y is up, z points south to the street.
-// The lot sits at x = -w/2..w/2, z = -d..0. Neighbours are generic, or real ones from surroundings.js.
+// The lot sits at x = -w/2..w/2, z = -d..0, or fills its real outline where the city publishes one. Neighbours are generic, or real ones from surroundings.js.
 window.Model = (() => {
   const T = window.THREE, V = (x, y, z) => new T.Vector3(x, y, z);
   // A plain white or charcoal city, so the orange building is the one thing with colour.
   const LIGHT = {bg: "#eeedeb", ground: "#f3f2f0", block: "#ffffff", roof: "#fbfaf9", road: "#e2e0dc", walk: "#f7f6f4", mark: "#fbfbfa", lawn: "#dfe6d3", park: "#e3ead9", sand: "#efe8da", water: "#cfe0ea", pave: "#e6e4e0", line: "#a5a29c", edge: "#b9b6b0", clad: "#ff7434", clad2: "#ec5c1c", slab: "#fff0e6", glass: "#6b2a10", slate: "#c94a12", tree: "#b9cba2", tree2: "#cbd9b8", trunk: "#a39a8d", ink: "#141414", accent: "#ff5a14", bad: "#d13a22", car: "#ffffff", sun: 2.45, sky: 1.95, low: "#c9c6c0"};
   const DARK = {bg: "#0e0e10", ground: "#19191c", block: "#36363b", roof: "#3e3e44", road: "#101012", walk: "#222226", mark: "#3a3a40", lawn: "#28321f", park: "#20281a", sand: "#2f2b22", water: "#152a38", pave: "#2a2a2e", line: "#66646a", edge: "#1a1a1d", clad: "#ff7434", clad2: "#ec5c1c", slab: "#ffe4d4", glass: "#4a1c0a", slate: "#c94a12", tree: "#56664c", tree2: "#495741", trunk: "#5c554c", ink: "#f5f4f2", accent: "#ff8b57", bad: "#ff7a63", car: "#7d7b80", sun: 2.6, sky: 1.25, low: "#3a3a3d"};
-  let P = LIGHT, renderer, scene, cam, sun, hemi, host, layer, hooks, root, south, mine = null, carry = null, handle, raf = 0, last = 0, data = null;
+  let P = LIGHT, renderer, scene, cam, sun, hemi, host, layer, hooks, root, south, mine = null, body = null, mark = null, carry = null, handle, raf = 0, last = 0, data = null;
   let safe = [0, 0], pan = [0, 0], floats = [], frozen = false, zoom = 1, frame = {r: 40, t: null, box: [-15, 0, -40, 15, 12, 0]}, view = "3d", light = {day: "sep", hour: 14.5}, show = {envelope: true, context: true};
   const VIEWS = {"3d": {az: 34, el: 29, fov: 26}, plan: {az: 0, el: 89.9, fov: 6}, street: {az: 0, el: 5, fov: 22}};
   const cur = {az: 48, el: 40, fov: 26, r: 60, x: 0, y: 4, z: -20}, goal = {...cur};
@@ -110,6 +110,7 @@ float lowered(vec4 b) {
     const o = {color, transparent: true, opacity, depthTest: !over, fog: !over}, l = new T.LineSegments(g, dash ? new T.LineDashedMaterial({...o, dashSize: dash, gapSize: dash * .7}) : new T.LineBasicMaterial(o));
     if (dash) l.computeLineDistances(); if (over) l.renderOrder = 5; return l;
   }
+  const ringed = (r, y) => r.flatMap((p, i) => {const q = r[(i + 1) % r.length]; return [p[0], y, p[1], q[0], y, q[1]]});
   const loop = (x0, z0, x1, z1, y) => [x0, y, z0, x1, y, z0, x1, y, z0, x1, y, z1, x1, y, z1, x0, y, z1, x0, y, z1, x0, y, z0];
 
   function planted(group, trees) {
@@ -183,6 +184,8 @@ float lowered(vec4 b) {
           if (off.has(i)) return; const c = f(b.at), X = c[1] > place.off ? S : M, rings = all(b.rings);
           X.plot = [...c, Math.max(...rings[0].map(p => Math.hypot(p[0] - c[0], p[1] - c[1]))), b.h]; X.block(rings, b.h, P.block, P.roof);
         });
+        const near = (map.lots || []).filter(l => Math.hypot(l.o[0] - place.o[0], l.o[1] - place.o[1]) < 500).flatMap(l => l.rings.flatMap(r => ringed(at(r), .13)));
+        if (near.length) g.add(lines(near, P.line, {opacity: .5}));
         planted(g, map.trees.map((p, i) => [...f(p), 2.2 + i % 3 * .4]).filter(([x, z]) => Math.abs(x) > 45 || z > 2 || z < -105));
       }
       G.into(g, {cast: false, under: 1}); M.into(g); S.into(s); kept = {key, g, s};
@@ -247,56 +250,93 @@ float lowered(vec4 b) {
     const e = lines(l, color, {opacity: edge}); e.renderOrder = 4; g.add(e);
   }
 
+  // The same block over any outline.
+  function prism(g, r, y0, y1, color, op) {
+    const v = [], n = r.length; for (let i = 0; i < n; i++) {const [a, b] = [r[i], r[(i + 1) % n]]; v.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y0, a[1], b[0], y1, b[1], a[0], y1, a[1])}
+    for (const t of T.ShapeUtils.triangulateShape(r.map(p => new T.Vector2(...p)), [])) for (const i of t) v.push(r[i][0], y1, r[i][1]);
+    const m = new T.Mesh(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(v, 3)), new T.MeshBasicMaterial({color, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, fog: false})); m.renderOrder = 3; g.add(m);
+    // Posts only at real corners, not along a curve.
+    const l = [...ringed(r, y0), ...ringed(r, y1)]; r.forEach((p, i) => {const a = r.at(i - 1), b = r[(i + 1) % n], t = Math.abs(Math.atan2((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]), (p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1]))); if (t > .5) l.push(p[0], y0, p[1], p[0], y1, p[1])});
+    const e = lines(l, color, {opacity: .9}); e.renderOrder = 4; g.add(e);
+  }
+
   let tags = [];
   function label(x, y, z, text, cls = "") {const e = document.createElement("span"); e.className = "tag3 off " + cls; e.textContent = text; layer.append(e); tags.push({e, p: V(x, y, z)})}
   function clear() {
     tags.forEach(t => t.e.remove()); tags = []; if (kept) {kept.g.removeFromParent(); kept.s.removeFromParent()}
     for (const o of [root, south]) if (o) {scene.remove(o); drop(o)}
-    mine = null; carry = null; size.value.set(0, 0); root = new T.Group(); south = new T.Group(); scene.add(root, south);
+    mine = null; body = null; mark = null; carry = null; size.value.set(0, 0); root = new T.Group(); south = new T.Group(); scene.add(root, south);
   }
 
   function site(s) {
-    const g = mine = new T.Group(), {w, d, fs, rs, ss, ss2} = s, L = new Mesher(), F = new Mesher(), t = [], b = s.b, right = w / 2;
+    const g = mine = new T.Group(), {fs, rs, ss, ss2} = s, R = s.rings, xs = R?.[0].map(p => p[0]), zs = R?.[0].map(p => p[1]), L = new Mesher(), F = new Mesher(), b = s.b; let t = [];
+    // The box around the lot. A real lot seldom fills it, so what is drawn on the ground is kept to its outline.
+    const lx = R ? Math.min(...xs) : -s.w / 2, right = R ? Math.max(...xs) : s.w / 2, w = R ? right - lx : s.w, d = R ? -Math.min(...zs) : s.d, on = (x, z) => !R || Surroundings.inside(R[0], x, z);
     const curb = s.real ? s.real.place.curb : 2.6; root.add(g);
     if (s.real) real(s.real); else if (s.wait) {const G = new Mesher(); G.flat(-320, -320, 320, 320, 0, P.ground); G.into(g, {cast: false, under: 1})} else district(root, south, w / 2, Math.max(d, 34));
-    F.flat(-w / 2, -d, w / 2, 0, .1, P.lawn);
+    if (R) F.sheet(F.turned(R), .1, P.lawn); else F.flat(lx, -d, right, 0, .1, P.lawn);
     // Landscaped strips come off first: parking and its lane stay inside them.
     const E = s.edge || {left: 0, right: 0, rear: 0}, ml = Math.max(.8, E.left), mr = Math.max(.8, E.right), mb = Math.max(.8, E.rear);
     let drawn = 0, back = -d + mb, end = -d;
-    const stop = b ? b.z0 - 1 : -fs;
+    const park = R && Surroundings.yards(R[0], {front: 0, rear: mb, left: ml, right: mr}, s.w, s.d), fits = (x0, z0, x1, z1) => !R || park.length > 2 && [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].every(p => Surroundings.inside(park, ...p));
+    const lane = Math.max(3, s.road || 0), stop = b ? b.z0 - 1 : -fs, drive = b ? [right - b.x1 >= 2.6 && on(b.x1 + 1.4, (b.z0 + b.z1) / 2) ? b.x1 + .2 : null, b.z0] : null;
     if (s.cars) {
       const cols = Math.floor((w - ml - mr) / 2.7), pads = []; let rows = 0;
-      while (cols > 0 && drawn < s.cars && back + 5.5 <= stop) {for (let i = 0; i < cols && drawn < s.cars; i++, drawn++) pads.push([-w / 2 + ml + i * 2.7, back]); rows++; back += rows % 2 ? 11.5 : 5.5}
+      while (cols > 0 && drawn < s.cars && back + 5.5 <= stop) {let any = 0; for (let i = 0; i < cols && drawn < s.cars; i++) {const x = lx + ml + i * 2.7; if (fits(x, back, x + 2.7, back + 5.4)) {pads.push([x, back]); drawn++; any++}} if (any) rows++; back += any ? rows % 2 ? 11.5 : 5.5 : 1}
       if (pads.length) {
-        end = Math.min(stop + .4, pads.at(-1)[1] + (rows % 2 ? 11.2 : 5.7)); F.flat(-w / 2 + ml - .3, -d + mb - .3, w / 2 - mr + .3, end, .14, P.pave);
-        const lane = Math.max(3.4, s.road || 0); if (b && right - b.x1 >= 2.6) F.flat(Math.max(b.x1 + .3, right - .25 - lane), end - .05, right - .25, curb, .135, P.pave); else if (!b) F.flat(right - 4, end, right - .5, curb, .135, P.pave);
-        for (const [x, z] of pads) L.line([x, .17, z], [x, .17, z + 5.4]); const [x, z] = pads.at(-1); L.line([x + 2.7, .17, z], [x + 2.7, .17, z + 5.4]);
+        end = Math.min(stop + .4, pads.at(-1)[1] + (rows % 2 ? 11.2 : 5.7));
+        if (R) {const p = Surroundings.cut(park, [lx, -d, right, end]); if (p.length > 2) F.sheet(F.turned([p]), .14, P.pave)} else F.flat(lx + ml - .3, -d + mb - .3, right - mr + .3, end, .14, P.pave);
+      }
+      // What doesn't fit behind a house can stand one behind the other on its drive.
+      if (b?.house && drive[0] !== null) for (let z = Math.min(-5.6, b.z1); drawn < s.cars && z >= Math.max(b.z0 - 5, end); z -= .4) if ([[.1, 0], [2.7, 0], [2.7, 5.4], [.1, 5.4]].every(([x, y]) => on(drive[0] + x, z + y))) {pads.push([drive[0] + .05, z]); drawn++; z -= 5.2}
+      if (pads.length) {
+        const far = drive && drive[0] !== null ? drive[0] : null, from = Math.min(end > -d ? end - .05 : 0, ...pads.filter(p => p[0] === far + .05).map(p => p[1]));
+        if (b && far !== null && R) {
+          // Where the lot narrows towards the street, the drive bends to stay on it.
+          const wide = Math.min(lane, 3), x = Math.min(far, Surroundings.span(R[0], -1)[1] - wide - .1), y = Math.max(-3, Math.min(-1, b.z1));
+          F.sheet(F.turned([[[far, from], [far + wide, from], [far + wide, Math.min(b.z1, y)], [x + wide, y], [x + wide, curb], [x, curb], [x, y], [far, Math.min(b.z1, y)]].filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .01)]), .135, P.pave);
+        } else if (b && far !== null) F.flat(far, from, Math.min(far + lane, right - .25), curb, .135, P.pave); else if (!b) F.flat(right - 4, end, right - .5, curb, .135, P.pave);
+        for (const [x, z] of pads) L.line([x, .17, z + 5.4], [x, .17, z], [x + 2.7, .17, z], [x + 2.7, .17, z + 5.4]);
         pads.forEach(([x, z], i) => i * 7 % 5 < 3 && car(L, x + 1.35, z + 2.75, false));
       }
     }
     // Shrubs fill the strips: along the whole line where the bylaw asks for it, else only beside the parking.
     const hedge = (x0, z0, x1, z1, wide) => {const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.9)); for (let i = 0; i <= n; i++) for (let k = 0; k < (wide > 2 ? 2 : 1); k++) {const o = (k - .5) * 1.1 * (wide > 2), a = (i + k * .5) / (n + .5); t.push([x0 + (x1 - x0) * a + (z1 !== z0 ? o : 0), z0 + (z1 - z0) * a + (x1 !== x0 ? o : 0), .52 + (i * 7 + k * 3) % 5 * .05])}};
-    if (s.edge) {const to = drawn ? end : -d + mb; if (E.rear) hedge(-w / 2 + 1, -d + E.rear / 2, w / 2 - 1, -d + E.rear / 2, E.rear); if (E.left && to > -d + mb) hedge(-w / 2 + E.left / 2, -d + mb, -w / 2 + E.left / 2, to, E.left); if (E.right && to > -d + mb) hedge(w / 2 - E.right / 2, -d + mb, w / 2 - E.right / 2, to, E.right)}
+    if (s.edge) {
+      const to = drawn ? end : -d + mb;
+      if (R) {
+        const turn = Surroundings.area(R[0]) > 0 ? 1 : -1;
+        R[0].forEach((p, i) => {const q = R[0][(i + 1) % R[0].length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (q[1] - p[1]) / l * turn, nz = (p[0] - q[0]) / l * turn, e = nz < -.7 ? E.rear : nz > .7 ? 0 : nx > 0 ? E.right : E.left; if (l < 3 || !e) return;
+          const n = Math.round(l / 1.9); for (let k = 0; k <= n; k++) {const x = p[0] + (q[0] - p[0]) * k / n - nx * e / 2, z = p[1] + (q[1] - p[1]) * k / n - nz * e / 2; if (nz < -.7 || z < to) t.push([x, z, .52 + (k * 7) % 5 * .05])}});
+      } else {if (E.rear) hedge(lx + 1, -d + E.rear / 2, right - 1, -d + E.rear / 2, E.rear); if (E.left && to > -d + mb) hedge(lx + E.left / 2, -d + mb, lx + E.left / 2, to, E.left); if (E.right && to > -d + mb) hedge(right - E.right / 2, -d + mb, right - E.right / 2, to, E.right)}
+    }
     F.into(g, {cast: false, under: 2}); L.into(g, {edge: P.line, opacity: .9});
-    if (!drawn && d - (b ? fs + b.z1 - b.z0 : 0) > 8) t.push([-w * .3, -d + 3.4, 2.3], [w * .28, -d + 4.2, 2.7], [0, -d + 2.8, 1.8]);
-    if (fs >= 3.5) {t.push([-w / 2 + 1.9, -1.9, 1.35]); if (w > 20 && !drawn) t.push([w / 2 - 2, -1.9, 1.45])}
-    planted(g, t); people(g, [[-w * .22, 1.2], [-w * .22 + .7, 1.35], [w / 2 + 7, 1.1], [-w / 2 - 12, 1.4], ...s.real ? [] : [[w * .2, 11.6]]]);
-    if (b) building(g, b, s);
-    g.add(lines(loop(-w / 2, -d, w / 2, 0, .2), P.ink, {opacity: 1}));
-    const ex0 = -w / 2 + ss, ex1 = w / 2 - ss2, ez0 = -d + rs, ez1 = -fs;
-    if (ex1 > ex0 && ez1 > ez0 && !s.bare) {
+    if (!drawn && d - (b ? fs + b.z1 - b.z0 : 0) > 8) t.push([lx + w * .2, -d + 3.4, 2.3], [lx + w * .78, -d + 4.2, 2.7], [lx + w / 2, -d + 2.8, 1.8]);
+    if (fs >= 3.5) {t.push([-s.w / 2 + 1.9, -1.9, 1.35]); if (s.w > 20 && !drawn) t.push([s.w / 2 - 2, -1.9, 1.45])}
+    if (b) t = t.filter(([x, z, r]) => x < b.x0 - r || x > b.x1 + r || z < b.z0 - r || z > b.z1 + r);
+    planted(g, t.filter(([x, z]) => on(x, z))); people(g, [[-s.w * .22, 1.2], [-s.w * .22 + .7, 1.35], [s.w / 2 + 7, 1.1], [-s.w / 2 - 12, 1.4], ...s.real ? [] : [[w * .2, 11.6]]]);
+    body = new T.Group(); g.add(body); if (b) building(body, b, s);
+    g.add(lines(R ? R.flatMap(r => ringed(r, .2)) : loop(lx, -d, right, 0, .2), P.ink, {opacity: 1}));
+    const ex0 = -s.w / 2 + ss, ex1 = s.w / 2 - ss2, ez0 = -s.d + rs, ez1 = -fs;
+    if (R) {
+      const E = s.env.filter(e => e.out.length > 2);
+      if (E.length && !s.bare) {
+        g.add(lines(ringed(E[0].out, .24), P.accent, {dash: .9, over: true, opacity: .9}));
+        if (s.maxH && show.envelope) {E.forEach((e, i) => prism(g, e.out, i ? e.y0 : .24, e.y1, P.accent, .055)); const e = E.at(-1), p = e.out.reduce((a, p) => p[1] - p[0] > a[1] - a[0] ? p : a); label(p[0], e.y1, p[1], s.maxHText, "acc")}
+      }
+    } else if (ex1 > ex0 && ez1 > ez0 && !s.bare) {
       g.add(lines(loop(ex0, ez0, ex1, ez1, .24), P.accent, {dash: .9, over: true, opacity: .9}));
       if (s.maxH && show.envelope) {s.env.forEach((e, i) => e.x1 > e.x0 && e.z1 > e.z0 && acrylic(g, e.x0, i ? e.y0 : .24, e.z0, e.x1, e.y1, e.z1, P.accent, .055)); const e = s.env.filter(e => e.x1 > e.x0 && e.z1 > e.z0).at(-1) || s.env[0]; label(e.x0, e.y1, e.z1, s.maxHText, "acc")}
     }
-    if (b && s.maxH && b.top > s.maxH + .01) acrylic(g, b.x0 - .3, s.maxH, b.z0 - .3, b.x1 + .3, b.top, b.z1 + .3, P.bad, .4);
+    if (b && s.maxH && b.top > s.maxH + .01) acrylic(body, b.x0 - .3, s.maxH, b.z0 - .3, b.x1 + .3, b.top, b.z1 + .3, P.bad, .4);
     // Dimension lines, drawn over everything like a marked-up drawing.
-    const y = .3, zf = 1.4, xr = w / 2 + 1.6;
-    g.add(lines([-w / 2, y, zf, w / 2, y, zf, -w / 2, y, zf - .8, -w / 2, y, zf + .8, w / 2, y, zf - .8, w / 2, y, zf + .8, xr, y, -d, xr, y, 0, xr - .8, y, -d, xr + .8, y, -d, xr - .8, y, 0, xr + .8, y, 0], P.ink, {over: true, opacity: .85}));
-    label(0, y, zf, s.wText, "dim"); label(xr, y, -d / 2, s.dText, "dim"); if (b) label((b.x0 + b.x1) / 2, b.top + 1.2, (b.z0 + b.z1) / 2, s.text, "sub");
-    if (s.real?.place.street) {label(0, .1, s.real.place.off, s.real.place.street, "dim"); tags.at(-1).street = true}
+    const y = .3, zf = 1.4, xr = right + 1.6, h = s.w / 2;
+    g.add(lines([-h, y, zf, h, y, zf, -h, y, zf - .8, -h, y, zf + .8, h, y, zf - .8, h, y, zf + .8, xr, y, -d, xr, y, 0, xr - .8, y, -d, xr + .8, y, -d, xr - .8, y, 0, xr + .8, y, 0], P.ink, {over: true, opacity: .85}));
+    label(0, y, zf, s.wText, "dim"); label(xr, y, -d / 2, R ? `${Math.round(d * 2) / 2} m` : s.dText, "dim"); if (b) label((b.x0 + b.x1) / 2, b.top + 1.2, (b.z0 + b.z1) / 2, s.text, "sub");
+    if (s.where || s.real?.place.street) {label(0, .1, s.real?.place.off ?? 7, s.where || s.real.place.street, "dim"); tags.at(-1).street = true}
     tags.sort((p, q) => q.e.matches(".sub") - p.e.matches(".sub"));
     const top = Math.max(b?.top ?? 0, show.envelope ? s.maxH || 0 : 0, 5);
-    return {r: Math.max(20, Math.hypot(w + 6, d + 8) * .53, top * 1.15), t: [0, top * .34, -d / 2 + 1], box: [-w / 2 - 1, 0, -d - 1, w / 2 + 3, top, 3], drawn};
+    return {r: Math.max(20, Math.hypot(w + 6, d + 8) * .53, top * 1.15), t: [0, top * .34, -d / 2 + 1], box: [Math.min(lx, b?.x0 ?? 0) - 1, 0, Math.min(-d, b?.z0 ?? 0) - 1, Math.max(right + 2, b?.x1 ?? 0) + 1, top, Math.max(3, b?.z1 ?? 0)], drawn};
   }
 
   // Many lots along both sides of one street. Added capacity is the coloured part.
@@ -331,7 +371,7 @@ float lowered(vec4 b) {
     if (!renderer || !data) return;
     measure(); clear(); const f = data.kind === "site" ? site(data) : block(data);
     if (!frozen) {frame = f; aim()}
-    handle.hidden = data.kind !== "site" || !hooks.resize; renderer.shadowMap.needsUpdate = true; wake(); return f.drawn;
+    handle.hidden = data.kind !== "site" || !data.b || !data.grip; renderer.shadowMap.needsUpdate = true; wake(); return f.drawn;
   }
   function aim() {
     const v = VIEWS[view]; const [x0, y0, z0, x1, y1, z1] = frame.box, t = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half = Math.tan(v.fov * Math.PI / 360);
@@ -360,6 +400,7 @@ float lowered(vec4 b) {
     // moves, a label holds the spot it has and fades out if something gets in the way, so nothing hops about. Once the
     // camera stops, every label slides to its best spot.
     const used = [...floats]; let sliding = false;
+    if (data?.kind === "site" && data.b) {const [x, y] = on(V(data.b.x1, .2, data.b.z0)); handle.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; if (!handle.hidden) used.push([x, y, 14, 14])}
     for (const g of tags) {
       const {e: el, p} = g, [px, py, ok] = on(p), off = v => {if (g.off !== v) {g.off = v; el.classList.toggle("off", v)}};
       if (!ok || px < -40 || px > w + 40 || py < -40 || py > h + 40) {off(true); g.s = null; continue}
@@ -371,7 +412,6 @@ float lowered(vec4 b) {
       const left = s * 12 - g.dy; if (Math.abs(left) > .4) {g.dy += left * k; sliding = true} else g.dy = s * 12;
       used.push([x, py + s * 12, bw, bh]); el.style.transform = `translate(${x.toFixed(1)}px,${(py + g.dy).toFixed(1)}px) translate(-50%,-50%)`;
     }
-    if (data?.kind === "site") {const [x, y] = on(V(data.w / 2, .2, -data.d)); handle.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`}
     const [nx, nz] = data?.real?.place.dir || [0, -1]; hooks.turn?.(Math.atan2(nx * Math.cos(a) - nz * Math.sin(a), -nx * Math.sin(a) - nz * Math.cos(a)) * 180 / Math.PI);
     return sliding;
   }
@@ -428,15 +468,34 @@ float lowered(vec4 b) {
     const over = (e, y) => {floor.constant = -y; aimAt(e); return ray.ray.intersectPlane(floor, hit) && Math.hypot(hit.x, hit.z) < 1500 ? [hit.x, hit.z] : null};
     function haul(e) {
       const p = over(e, carry.y); if (!p) return; if (!carry.on && Math.hypot(e.clientX - carry.x0, e.clientY - carry.y0) < 5) return;
+      if (data.rings) return shift(p);
       // The lot goes to whichever side of whichever street its front line is nearest.
       const {o, dir} = data.real.place, x = p[0] - carry.from[0], z = p[1] - carry.from[1] - 3, to = hooks.place([o[0] - dir[1] * x + dir[0] * z, o[1] + dir[0] * x + dir[1] * z]); carry.on = true; host.classList.add("moving");
       if (!to) return; const [cx, cz] = Surroundings.toLot(data.real.place)(to.o), c = dir[0] * to.dir[0] + dir[1] * to.dir[1], s = dir[1] * to.dir[0] - dir[0] * to.dir[1];
       Object.assign(carry, {to, turn: Math.atan2(-s, c)}); mine.position.set(cx, 0, cz); mine.rotation.y = carry.turn; size.value.set(data.w / 2 + 2, data.d / 2 + 2); lot.value.set(cx + s * data.d / 2, cz - c * data.d / 2, c, s);
       const t = tags.find(t => t.street); if (t && t.e.textContent !== to.street) {t.e.textContent = to.street; t.w = null} if (t) t.p.z = to.off; renderer.shadowMap.needsUpdate = true; wake();
     }
+    // On a map with property lines only the building moves, and the property under it lights up with its address.
+    function shift(p) {
+      const b = data.b, c = b ? [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2] : carry.from, x = c[0] + p[0] - carry.from[0], z = c[1] + p[1] - carry.from[1], l = hooks.over(x, z); carry.on = true; host.classList.add("moving"); handle.hidden = true;
+      if (l?.id !== carry.lot) {
+        carry.lot = l?.id; if (mark) {mark.removeFromParent(); drop(mark); mark = null}
+        if (l) {const {dir} = data.real.place, cos = dir[0] * l.dir[0] + dir[1] * l.dir[1], sin = dir[1] * l.dir[0] - dir[0] * l.dir[1]; carry.turn = Math.atan2(-sin, cos); mark = new T.Group(); const G = new Mesher(); G.sheet(G.turned(l.rings), .16, P.accent); G.into(mark, {cast: false, under: 3}); mark.children.forEach(m => {m.material.transparent = true; m.material.opacity = .28}); mark.add(lines(l.rings.flatMap(r => ringed(r, .26)), P.accent, {over: true})); root.add(mark)}
+        const t = tags.find(t => t.street); if (t) {t.e.textContent = l?.text || "No property here"; t.w = null}
+      }
+      const cos = Math.cos(carry.turn || 0), sin = Math.sin(carry.turn || 0), t = tags.find(t => t.street); carry.to = {x, z}; if (t) t.p.set(x, .1, z + (b ? Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 4 : 6));
+      body.rotation.y = carry.turn || 0; body.position.set(x - c[0] * cos - c[1] * sin, 0, z + c[0] * sin - c[1] * cos); if (b) {size.value.set((b.x1 - b.x0) / 2 + 1, (b.z1 - b.z0) / 2 + 1); lot.value.set(x, z, cos, -sin)}
+      const n = tags.find(t => t.e.matches(".sub")); if (n) {n.p.x = x; n.p.z = z} renderer.shadowMap.needsUpdate = true; wake();
+    }
     // Letting go makes this the lot. The camera keeps looking the same way and glides over to it.
     function letGo(keep) {
-      const {to, turn} = carry; host.classList.remove("moving"); carry = null; if (!to) return; const from = mine.worldToLocal(V(cur.x, 0, cur.z)), spin = turn * 180 / Math.PI;
+      const {to, turn} = carry; host.classList.remove("moving"); carry = null; if (!to) return;
+      if (data.rings) {
+        size.value.set(0, 0); if (!keep) return draw(); const old = data.real.place; hooks.move(to); const now = data.real?.place; if (!now || now === old) return;
+        // The view stays put: the camera's place and heading are worked out again on the new lot's axes.
+        const f = Surroundings.toLot(now), p = f(Surroundings.onMap(old, cur.x, cur.z)), spin = Math.atan2(old.dir[0] * now.dir[1] - old.dir[1] * now.dir[0], old.dir[0] * now.dir[0] + old.dir[1] * now.dir[1]) * 180 / Math.PI;
+        goal.az -= spin; cur.az -= spin; aim(); if (still.matches) Object.assign(cur, goal); else {cur.x = p[0]; cur.z = p[1]} return wake();
+      } const from = mine.worldToLocal(V(cur.x, 0, cur.z)), spin = turn * 180 / Math.PI;
       if (!keep) {mine.position.set(0, 0, 0); mine.rotation.y = 0; size.value.set(0, 0); renderer.shadowMap.needsUpdate = true; return draw()}
       goal.az -= spin; cur.az -= spin; centre(); hooks.move(to); if (!still.matches) {cur.x = from.x; cur.z = from.z} wake();
     }
@@ -456,7 +515,7 @@ float lowered(vec4 b) {
     for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {fingers.delete(e.pointerId); if (!carry) host.classList.remove("moving"); if (sliding && !fingers.size) {sliding = false; sunlight()} if (carry?.id === e.pointerId) letGo(t === "pointerup")});
     // Stops the browser's own middle-button scrolling.
     c.addEventListener("mousedown", e => {if (e.button === 1) e.preventDefault()});
-    addEventListener("keydown", e => {if (e.key === "Escape" && carry) letGo(false)});
+    addEventListener("keydown", e => {if (e.key !== "Escape") return; if (carry) letGo(false); else if (id !== null) {id = null; frozen = false; hooks.undo(); sunlight()}});
     // Two fingers zoom, turn and slide, and belong to the model alone. Without this the page scrolls under a pinch and cuts it short.
     let gap = 0, mid = null, slant = 0; const between = e => [(e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2], lean = e => Math.atan2(e.touches[1].clientY - e.touches[0].clientY, e.touches[1].clientX - e.touches[0].clientX) * 180 / Math.PI, apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     // A finger on the building moves it, so the page must not scroll under that either.
@@ -469,12 +528,12 @@ float lowered(vec4 b) {
     c.addEventListener("wheel", e => {if (!e.ctrlKey && !hooks.wheel()) return; e.preventDefault();
       // Browsers report lines or pixels, and a trackpad pinch as a wheel with Ctrl held and small steps.
       const by = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), -160, 160); api.zoom(Math.exp(by * (e.ctrlKey && Math.abs(by) < 50 ? .01 : .0014)))}, {passive: false});
-    // The square grip on the rear corner of the lot resizes it.
-    let id = null;
-    handle.addEventListener("pointerdown", e => {id = e.pointerId; frozen = true; handle.setPointerCapture(id); e.preventDefault()});
-    handle.addEventListener("pointermove", e => {const p = e.pointerId === id && over(e, 0); if (p) hooks.resize(p[0] * 2, -p[1])});
+    // The dot on the rear corner of the building resizes it.
+    let id = null, slip = [0, 0];
+    handle.addEventListener("pointerdown", e => {id = e.pointerId; frozen = true; hooks.hold(); handle.setPointerCapture(id); const p = over(e, 0); slip = p ? [data.b.x1 - p[0], data.b.z0 - p[1]] : [0, 0]; e.preventDefault()});
+    handle.addEventListener("pointermove", e => {const p = e.pointerId === id && over(e, 0); if (p) hooks.resize(p[0] + slip[0], p[1] + slip[1])});
     for (const t of ["pointerup", "pointercancel"]) handle.addEventListener(t, e => {if (e.pointerId === id) {id = null; frozen = false; draw(); sunlight()}});
-    handle.addEventListener("keydown", e => {const k = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; if (k && data) {e.preventDefault(); hooks.resize(data.w + k[0], data.d + k[1])}});
+    handle.addEventListener("keydown", e => {const k = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; if (k && data?.b) {e.preventDefault(); hooks.resize(data.b.x1 + k[0], data.b.z0 - k[1])}});
     return true;
   }
   // Real surroundings are worth seeing, so the camera starts further back.

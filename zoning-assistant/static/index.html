@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Homebase</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='519 -156 208 208'%3E%3Cstyle%3E@media(prefers-color-scheme:dark){path{fill:%23fff}}%3C/style%3E%3Cpath d='M617.6 2Q610.6 2 603.9 -0.1Q597.2 -2.2 591.8 -5.8Q586.4 -9.4 582.8 -13.9Q579.2 -18.4 578 -23L583.8 -25.6L583.2 -0.4H559.4V-148H584V-81L579.6 -83Q580.6 -87.8 584.1 -92.1Q587.6 -96.4 592.8 -99.9Q598 -103.4 604.2 -105.5Q610.4 -107.6 616.8 -107.6Q631 -107.6 641.9 -100.6Q652.8 -93.6 659.1 -81.2Q665.4 -68.8 665.4 -53Q665.4 -37 659.2 -24.6Q653 -12.2 642.1 -5.1Q631.2 2 617.6 2ZM612.4 -19.6Q620.8 -19.6 627.4 -23.9Q634 -28.2 637.8 -35.7Q641.6 -43.2 641.6 -53Q641.6 -62.6 637.9 -70Q634.2 -77.4 627.6 -81.6Q621 -85.8 612.4 -85.8Q603.8 -85.8 597.2 -81.6Q590.6 -77.4 586.8 -70Q583 -62.6 583 -53Q583 -43.2 586.8 -35.7Q590.6 -28.2 597.2 -23.9Q603.8 -19.6 612.4 -19.6Z M555 24H690V48H555Z'/%3E%3C/svg%3E">
-<meta name="claude:search" content="Homebase, a zoning feasibility workspace built around a 3D massing model. Enter an address in Barrie, or drag the building, to see its zone and the most homes allowed, the rule that limits it, the zoning envelope, a dimensioned section drawing and a sun and shadow study. Also answers plain-English questions from the bylaw and from PDFs the person adds, with section citations, checks a proposed building, and tests a rule change across a street of lots. A 3D city map, white or charcoal, sits beside a square full-height text panel, with the proposed building in orange. Loaded with the City of Barrie, Ontario zoning by-law 2009-141, not yet checked by a planner.">
+<meta name="claude:search" content="Homebase, a zoning feasibility workspace built around a 3D massing model. Enter an address in Barrie, or drag the building, to see its zone, the property lines and addresses it sits on, the most homes allowed, the rule that limits it, the zoning envelope, a dimensioned section drawing and a sun and shadow study. Also answers plain-English questions from the bylaw and from PDFs the person adds, with section citations, checks a proposed building, and tests a rule change across a street of lots. A 3D city map, white or charcoal, sits beside a square full-height text panel, with the proposed building in orange. Loaded with the City of Barrie, Ontario zoning by-law 2009-141, not yet checked by a planner.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
 <script src="theme.js"></script>
 <style>
 /* The city on the left, the text down the whole right side. The bar under the wordmark also marks the open section.
    Orange belongs to the building and whatever limits it. */
-:root{--w:460px;color-scheme:light!important;--bg:#fff;--stage:#eeedeb;--ink:#141414;--mute:#5f5d59;--line:#00000017;--soft:#0000000d;--hover:#0000001a;--field:#fff;--edge:#87847f;--acc:#c23c08;--fill:#ff6a2b;--onacc:#fff;--bar:#0000002b;--good:#1b7343;--bad:#b3261e;--badsoft:#fbe9e5;--glass:#ffffffd9;--lift:0 0 0 1px #0000000f,0 12px 40px -12px #00000038}
+:root{--p:460px;--w:var(--p);color-scheme:light!important;--bg:#fff;--stage:#eeedeb;--ink:#141414;--mute:#5f5d59;--line:#00000017;--soft:#0000000d;--hover:#0000001a;--field:#fff;--edge:#87847f;--acc:#c23c08;--fill:#ff6a2b;--onacc:#fff;--bar:#0000002b;--good:#1b7343;--bad:#b3261e;--badsoft:#fbe9e5;--glass:#ffffffd9;--lift:0 0 0 1px #0000000f,0 12px 40px -12px #00000038}
 :root[data-look=dark]{color-scheme:dark!important;--bg:#17171a;--stage:#0e0e10;--ink:#f5f4f2;--mute:#adaaa5;--line:#ffffff1c;--soft:#ffffff14;--hover:#ffffff24;--field:#222226;--edge:#7d7b80;--acc:#ff9464;--fill:#ff7a3d;--onacc:#1d0d05;--bar:#ffffff33;--good:#7fd0a0;--bad:#ff937f;--badsoft:#41231d;--glass:#1b1b1fd9;--lift:0 0 0 1px #ffffff1f,0 12px 40px -12px #000000a6}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -24,13 +24,17 @@ select{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .m{color:var(--mute)}.s{font-size:14px;line-height:1.45}
 
+/* The panel folds away to the right, and the map takes the whole window. */
+#fold{display:none}
+@media(min-width:941px){body.folded{--w:0px}#fold{display:grid}nav,main{transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}.folded :is(nav,main){transform:translateX(100%);visibility:hidden}}
+
 /* header */
 .id{position:fixed;z-index:5;left:28px;top:26px}.id svg{display:block;height:34px;width:auto}
 .stat{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);line-height:1.35}.stat::before{content:"";width:8px;height:8px;border-radius:50%;background:#f0a020;flex:none}.stat:empty{display:none}
-nav{position:fixed;z-index:5;right:0;top:0;width:var(--w);height:64px;display:flex;justify-content:space-between;padding:0 28px;background:var(--bg);border:solid var(--line);border-width:0 0 1px 1px}nav a{display:grid;place-items:center;position:relative;color:var(--mute);text-decoration:none;font-weight:550;font-size:15px;white-space:nowrap}
+nav{position:fixed;z-index:5;right:0;top:0;width:var(--p);height:64px;display:flex;justify-content:space-between;padding:0 28px;background:var(--bg);border:solid var(--line);border-width:0 0 1px 1px}nav a{display:grid;place-items:center;position:relative;color:var(--mute);text-decoration:none;font-weight:550;font-size:15px;white-space:nowrap}
 nav a:hover,nav a[aria-current]{color:var(--ink)}nav a[aria-current]::after{content:"";position:absolute;inset:auto 0 -1px;height:4px;background:var(--ink)}nav svg,nav i{display:none}nav b,nav i{font-weight:inherit;font-style:normal}
-#theme,.float{background:var(--glass);box-shadow:var(--lift);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4)}
-#theme{position:fixed;z-index:5;top:20px;right:calc(var(--w) + 20px);width:52px;height:52px;border:0;border-radius:50%;display:grid;place-items:center;padding:0}#theme:hover{background:var(--bg)}#theme *{transition:transform .45s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform-origin:12px 12px}#theme .rays{opacity:0;transform:rotate(-60deg) scale(.5)}#theme .disc{transform:scale(1.55)}#theme .bite{transform:translate(0,0)}[data-look=dark] #theme .rays{opacity:1;transform:none}[data-look=dark] #theme .disc{transform:none}[data-look=dark] #theme .bite{transform:translate(9px,-9px)}
+#theme,#fold,.float{background:var(--glass);box-shadow:var(--lift);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4)}
+#theme,#fold{position:fixed;z-index:5;top:20px;right:calc(var(--w) + 84px);width:52px;height:52px;border:0;border-radius:50%;place-items:center;padding:0}#fold{right:calc(var(--w) + 20px)}#theme{display:grid}:is(#theme,#fold):hover{background:var(--bg)}#theme *{transition:transform .45s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform-origin:12px 12px}#theme .rays{opacity:0;transform:rotate(-60deg) scale(.5)}#theme .disc{transform:scale(1.55)}#theme .bite{transform:translate(0,0)}[data-look=dark] #theme .rays{opacity:1;transform:none}[data-look=dark] #theme .disc{transform:none}[data-look=dark] #theme .bite{transform:translate(9px,-9px)}
 
 /* model */
 #stage{position:fixed;inset:0 var(--w) 0 0;background:var(--stage);overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -52,18 +56,18 @@ nav a:hover,nav a[aria-current]{color:var(--ink)}nav a[aria-current]::after{cont
 #address{flex:1;min-width:0;min-height:44px;border:0;background:none;color:inherit;font:inherit;font-size:16px;font-weight:550;padding:0 12px;outline:0}#address::placeholder{color:var(--mute);opacity:1}#addressb{min-height:44px;padding:0 20px;border:0;border-radius:99px;background:var(--ink);color:var(--bg);font-size:15px;font-weight:550}
 #hits{position:absolute;z-index:3;inset:auto 0 calc(100% + 8px);background:var(--bg);border-radius:20px;box-shadow:var(--lift);max-height:min(330px,50svh - 160px);overflow-y:auto;overscroll-behavior:contain;padding:6px}#hits>*{padding:11px 14px;min-height:44px}#hits>div{cursor:pointer;border-radius:14px;font-weight:550}#hits>:is(div:hover,[aria-selected=true]){background:var(--soft)}
 #miss{display:flex;gap:4px 12px;align-items:center;border-radius:20px;padding:6px 6px 6px 18px;font-size:15px;line-height:1.4;font-weight:500}#miss span{flex:1}#miss button{flex:none;min-height:44px;min-width:44px;border:0;background:none;color:inherit;font-size:15px;font-weight:600;border-radius:99px}#miss button:last-child{font-size:24px;line-height:1;font-weight:400}#miss button:hover{background:var(--soft)}#miss::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--bad)}
-/* As wide as the map: what the drawing leaves out on its own line, then how to move and the credit side by side. */
-#drawn{margin-left:-260px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;font-size:12px;line-height:1.5;border-radius:14px;padding:7px 14px;background:color-mix(in srgb,var(--stage) 84%,transparent)}#drawn[hidden],#drawn span:empty{display:none}#fit{flex-basis:100%}
+/* As wide as the map: how to move things, and the credit. Everything else the drawing has to say goes in the panel. */
+#drawn{margin-left:-260px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;font-size:12px;line-height:1.5;border-radius:14px;padding:7px 14px;background:color-mix(in srgb,var(--stage) 84%,transparent)}#drawn[hidden],#drawn span:empty,#drawn:not(:has(span:not(:empty))){display:none}
 #nogl{position:absolute;inset:0;display:grid;place-content:center;padding:32px;text-align:center;color:var(--mute)}
 
 /* panel */
-main{position:fixed;z-index:4;right:0;top:64px;bottom:0;width:var(--w);background:var(--bg);border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--bar) transparent}
+main{position:fixed;z-index:4;right:0;top:64px;bottom:0;width:var(--p);background:var(--bg);border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--bar) transparent}
 main>section{padding:32px 28px 40px;display:grid;gap:34px;grid-template-columns:minmax(0,1fr)}
 .lead{display:contents}.stack{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 #result{display:grid;gap:14px}#warns:empty{display:none}
 #fig{display:flex;align-items:baseline;gap:12px;line-height:.78}#count{font-size:132px;font-weight:600;letter-spacing:-.065em;margin-left:-6px}#noun{font-size:30px;font-weight:500;letter-spacing:-.025em}
-#spot:empty,#here ul:empty,#miss:empty{display:none!important}#here .cite{min-height:0;font-size:inherit}
+#spot:empty,#built:empty,#cbuilt:empty,#sized:empty,#means:empty,#here ul:empty,#miss:empty{display:none!important}#here .cite{min-height:0;font-size:inherit}
 #here{display:grid;gap:2px}#code{font-size:44px;font-weight:600;line-height:1.1;letter-spacing:-.04em}#here ul{list-style:none;margin:12px 0 0;padding:0;display:grid}#here li{border-top:1px solid var(--line);padding:10px 0;font-size:15px;line-height:1.45}#here .warn{margin-top:8px}#back{justify-self:start}
 :is([data-off],[data-wait]) .calc{display:none!important}#others summary{min-height:0}#others>:not(summary){margin:0}
 #why{line-height:1.4;color:var(--mute);text-wrap:pretty}
@@ -110,9 +114,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font
 
 dialog{border:0;border-left:1px solid var(--line);padding:0;background:var(--bg);color:var(--ink);width:min(560px,100%);max-width:none;max-height:none;height:100%;margin:0 0 0 auto}dialog::backdrop{background:#0b0b0c73}#dc{flex:none}dialog>div{grid-template-columns:minmax(0,1fr);padding:28px;display:grid;gap:20px;align-content:start}#dp{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;line-height:1.6;overflow-wrap:anywhere}#dp pre{margin:0;padding:16px;background:var(--soft);overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;letter-spacing:0;overflow-wrap:normal}
 
-@media(min-width:941px) and (max-width:1359px){:root{--w:420px}nav,main>section{padding-inline:24px}nav a{font-size:14px}}
+@media(min-width:941px) and (max-width:1359px){:root{--p:420px}nav,main>section{padding-inline:24px}nav a{font-size:14px}}
 @media(min-width:941px) and (max-width:1240px){#sunbar,#seek{left:20px}#views,#layers{bottom:148px}#layers{left:254px}#drawn{margin:0 0 64px}}
-@media(min-width:941px) and (max-width:1060px){:root{--w:380px}nav b{display:none}nav i{display:block}#layers button{padding:0 10px}#layers{left:246px}}
+@media(min-width:941px) and (max-width:1060px){:root{--p:380px}nav b{display:none}nav i{display:block}#layers button{padding:0 10px}#layers{left:246px}}
 
 /* stacked: phones, tablets and narrow panes */
 @media(max-width:940px){
@@ -126,8 +130,8 @@ nav{z-index:20;inset:auto 0 0;width:auto;height:auto;padding:0 max(4vw - 14px,2p
 /* The strip under the map that carries the credit. */
 #stage::after{content:"";position:absolute;inset:auto 0 0;height:26px;background:var(--bg);border-top:1px solid var(--line);pointer-events:none}
 main{position:static;width:auto;border:0;overflow:visible}main>section{padding:0 max(4vw,16px) 40px;gap:36px}
-#views{left:12px;bottom:152px}#tools{right:12px;top:68px;padding:1px}#sunbar{left:12px;right:12px;bottom:38px;min-height:46px;gap:8px;padding-right:16px}#play{width:46px;height:46px}#layers,#drawn:not(.map),#fit,#how{display:none}
-#seek{display:contents}#find1{position:absolute;z-index:1;left:12px;right:12px;bottom:92px}#miss{font-size:14px;line-height:1.35;padding-left:14px;gap:4px 8px}#stage:has(#nogl:not([hidden])) #find1{bottom:38px}#drawn{position:absolute;z-index:1;inset:auto 0 0;margin:0;padding:0 30px 4px;justify-content:center;font-size:11px;color:var(--mute);background:none}[data-mode=policy] #drawn:not(.map){display:flex}[data-mode=policy] #fit{display:block;flex-basis:auto}
+#views{left:12px;bottom:152px}#tools{right:12px;top:68px;padding:1px}#sunbar{left:12px;right:12px;bottom:38px;min-height:46px;gap:8px;padding-right:16px}#play{width:46px;height:46px}#layers,#drawn:not(.map),#how{display:none}
+#seek{display:contents}#find1{position:absolute;z-index:1;left:12px;right:12px;bottom:92px}#miss{font-size:14px;line-height:1.35;padding-left:14px;gap:4px 8px}#stage:has(#nogl:not([hidden])) #find1{bottom:38px}#drawn{position:absolute;z-index:1;inset:auto 0 0;margin:0;padding:0 30px 4px;justify-content:center;font-size:11px;color:var(--mute);background:none}
 #nogl{inset:0 0 30px}
 #p-ask{padding-top:82px;min-height:calc(100svh - 72px)}
 /* While typing, give the keyboard room: the model scrolls away and the tab bar hides. */
@@ -152,11 +156,12 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
     <a href="#policy"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 21h18M5 21v-6h4v6M10 21V10h4v11M15 21V5h4v16"/></svg><b>Test a policy</b><i>Policy</i></a>
   </nav>
   <button type="button" id="theme"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><mask id="moon"><path fill="#fff" d="M0 0h24v24H0Z"/><circle class="bite" cx="17" cy="8" r="6.500"/></mask><g mask="url(#moon)"><circle class="disc" cx="12" cy="12" r="5" fill="currentColor"/></g><path class="rays" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 1.500v2M12 20.500v2M1.500 12h2M20.500 12h2M4.600 4.600 6 6M18 18l1.400 1.400M4.600 19.400 6 18M18 6l1.400-1.400"/></svg></button>
+  <button type="button" id="fold" aria-expanded="true" aria-controls="panel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><line x1="14.500" y1="4.500" x2="14.500" y2="19.500"/></svg></button>
 </header>
 
 <div id="stage" role="group" aria-label="3D massing model">
   <div class="labels" aria-hidden="true"></div>
-  <button class="grip" type="button" hidden aria-label="Lot corner. Drag to resize the lot, or use the arrow keys."></button>
+  <button class="grip" type="button" hidden aria-label="Building corner. Drag to resize the building, or use the arrow keys."></button>
   <div id="nogl" hidden>The 3D model needs WebGL, which this browser has turned off. Everything else still works.</div>
   <div class="float seg" id="views" role="group" aria-label="View"><button type="button" data-v="3d" aria-pressed="true">Model</button><button type="button" data-v="plan" aria-pressed="false">Plan</button><button type="button" data-v="street" aria-pressed="false">Street</button></div>
   <div class="float" id="tools"><div id="north" role="img" aria-label="North arrow"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><g id="needle"><path d="M15 9 20 25 15 21.500 10 25Z" fill="currentColor"/><text x="15" y="7.500" font-size="9" font-weight="700" text-anchor="middle" fill="currentColor">N</text></g></svg></div>
@@ -164,7 +169,7 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
     <button type="button" id="rl" aria-label="Turn left" title="Turn left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3v6h6M5.500 9A8 8 0 1 1 4 14"/></svg></button><button type="button" id="rr" aria-label="Turn right" title="Turn right"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 3v6h-6M18.500 9A8 8 0 1 0 20 14"/></svg></button>
     <button type="button" id="home" hidden aria-label="Back to the lot" title="Back to the lot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button></div>
   <div class="float seg" id="layers" role="group" aria-label="Layers"><button type="button" data-l="envelope" aria-pressed="true"><b>Zoning envelope</b><i>Envelope</i></button><button type="button" data-l="context" aria-pressed="true">Neighbours</button></div>
-  <div id="seek"><p id="drawn"><span id="fit"></span><span id="how"></span><span id="credit"></span></p>
+  <div id="seek"><p id="drawn"><span id="how"></span><span id="credit"></span></p>
     <div id="find1" hidden><p id="miss" role="alert"></p>
       <div id="combo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/></svg><input id="address" type="text" role="combobox" aria-label="Address" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" maxlength="120" placeholder="Enter an address"><button type="button" id="addressb">Find</button><div id="hits" role="listbox" aria-label="Matching addresses" hidden></div></div></div></div>
   <div class="float" id="sunbar"><button type="button" id="play" aria-label="Play the day's shadows"></button>
@@ -172,15 +177,17 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
     <input type="range" id="hour" min="6" max="20" step="0.25" value="14.5" aria-label="Time of day"><output id="clock" for="hour"></output></div>
 </div>
 
-<main>
+<main id="panel">
 <section id="p-site" aria-label="Site">
   <div class="lead">
   <div class="stack" id="place">
-    <div id="here" hidden></div><p class="s m" id="spot" role="status"></p><button type="button" class="btn" id="back" hidden>Back to the zone that applies</button>
+    <div id="here" hidden></div><div class="stack" id="built"></div><p class="s m" id="spot" role="status"></p><button type="button" class="btn" id="back" hidden>Back to the zone that applies</button>
   </div>
   <div id="result" class="calc">
     <p id="fig"><span id="count"></span><span id="noun"></span></p>
     <p id="why"></p>
+    <p class="s" id="means"></p>
+    <div class="stack" id="sized"></div>
     <dl class="facts" id="facts"></dl>
     <p class="stat"></p>
     <div class="stack" id="warns"></div>
@@ -190,8 +197,8 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
     <div id="own" hidden><p class="s" id="owntext"></p><button type="button" class="btn" id="ownb">Search the special provisions</button></div></div>
   <details id="others" class="stack"><summary><h3 id="othersl">Zone</h3></summary><p class="s m" id="othersp"></p><div id="zones"></div><p class="s m" id="cover"></p></details>
   <div class="stack"><h3>Lot and building</h3>
-    <div class="row"><label for="w">Lot width</label><span class="num"><input id="w-n" type="number" inputmode="decimal" aria-label="Lot width in metres"><span>m</span></span><input type="range" id="w" min="5" max="120" step="0.5" value="30"></div>
-    <div class="row"><label for="d">Lot depth</label><span class="num"><input id="d-n" type="number" inputmode="decimal" aria-label="Lot depth in metres"><span>m</span></span><input type="range" id="d" min="10" max="150" step="0.5" value="40"></div>
+    <div class="row" id="wrow"><label for="w">Lot width</label><span class="num"><input id="w-n" type="number" inputmode="decimal" aria-label="Lot width in metres"><span>m</span></span><input type="range" id="w" min="5" max="120" step="0.5" value="30"></div>
+    <div class="row" id="drow"><label for="d">Lot depth</label><span class="num"><input id="d-n" type="number" inputmode="decimal" aria-label="Lot depth in metres"><span>m</span></span><input type="range" id="d" min="10" max="150" step="0.5" value="40"></div>
     <div class="row"><label for="u">Average home size</label><span class="num"><input id="u-n" type="number" inputmode="decimal" aria-label="Average home size in square metres"><span>m²</span></span><input type="range" id="u" min="35" max="160" step="5" value="75"></div>
     <label class="check"><input type="checkbox" id="park" checked>All parking at ground level</label>
     <label class="check" id="bdrow"><input type="checkbox" id="bd"><span id="bdl"></span></label>
@@ -222,7 +229,7 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
 
 <section id="p-check" aria-label="Check a design" hidden>
   <div class="lead">
-  <div class="stack"><h2 id="verdict"></h2><p class="m" id="checkl"></p><p class="stat"></p></div>
+  <div class="stack"><h2 id="verdict"></h2><p class="m" id="checkl"></p><div class="stack" id="cbuilt"></div><p class="stat"></p></div>
   <div class="fields" id="fields"></div>
   </div>
   <div class="stack"><div id="checks"></div><p class="note" id="layout"></p></div>
@@ -230,7 +237,7 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
 
 <section id="p-policy" aria-label="Test a policy" hidden>
   <div class="lead">
-  <div class="stack"><p id="gain"></p><p id="gaintext" style="font-size:18px;line-height:1.4"></p><p class="stat"></p></div>
+  <div class="stack"><p id="gain"></p><p id="gaintext" style="font-size:18px;line-height:1.4"></p><p class="s m" id="drawnlots">The model shows your lots on a made-up street, at true scale.</p><p class="stat"></p></div>
   <div class="stack"><h3>Change one rule</h3>
     <div class="two"><label>Zone<select class="inp" id="pz"></select></label><label>Rule<select class="inp" id="ps"></select></label></div>
     <div class="row"><label for="pv" id="pvl"></label><output id="pvo" for="pv" style="font-weight:650;font-size:20px"></output><input type="range" id="pv"></div>

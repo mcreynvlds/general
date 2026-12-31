@@ -37,6 +37,7 @@
 | S6 | Real surroundings in the 3D view | Lot sits on a real street among real buildings; accepts a GeoJSON map | Built for all of Barrie, loaded one area at a time |
 | S7 | Rules about space on the lot | Strips, step-backs, back yards, private roads, shop space and ground-level amenity area come off the count | Built for every Barrie zone entered |
 | S8 | The person's own files | PDFs and text files are stored and searched along with the bylaw; a scan is refused with the reason | Built. Kept in one browser, so not shared between devices. Numbers in a file never reach the calculator |
+| S9 | What the building sits on | The maximum stays the same however the building is resized. The page names every address under it and warns when it goes beyond one lot | Built for all of Barrie. It does not work out a maximum for several lots combined |
 | **Could have** | | | |
 | C1 | Provincial overrides (Ontario additional residential unit rules) | Applied on top of the bylaw, with citations | Not started |
 | C2 | PDF feasibility report | Includes working, citations and gaps | Not started |
@@ -52,13 +53,14 @@
 
 ## Known limits of the calculation
 
-- Lots are treated as rectangles with interior side yards. Corner lots, easements, slopes and conservation limits are ignored.
+- The count uses the property's real area and frontage, but treats it as a rectangle with interior side yards. The model draws the real outline. Corner-lot yards, easements, slopes and conservation limits are ignored.
+- Frontage is measured from the City's property lines, 7 m back from the street as the bylaw defines it. It is not a survey.
 - Floor area is treated as homes, less any share the bylaw reserves for shops. Extra commercial space a developer chooses to add is not taken off.
 - Residential lots are assumed next door on every side, and the street allowance is assumed to be 20 m wide, until someone says otherwise. Both are the cautious choice.
 - Height is converted at 3 m per storey by default.
 - Landscaped strips, step-backs, back yards, amenity area, private roads and shop floor space are measured with simple shapes: a rectangular lot, one building, parking behind it. A site plan can lose a little more space to corners and turning.
 - **Check a design** compares totals only. It cannot tell where things sit on the lot, so it lists setbacks, strips and step-backs as not checked.
-- The map is scenery. It does not carry zoning, and moving the lot does not change the zone. Buildings without a recorded height are drawn 6 m tall.
+- Neighbouring buildings are scenery and do not affect the count. Buildings without a recorded height are drawn 6 m tall.
 - Net and gross hectare definitions differ between bylaws and must be checked when loading data.
 
 ## Release plan

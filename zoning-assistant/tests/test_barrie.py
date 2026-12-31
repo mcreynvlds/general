@@ -185,6 +185,35 @@ def test_surroundings():
     assert out["own"] == [6, 9.14, 12, 12.5]  # none on file, 30 feet, 4 storeys, 12.5 m
 
 
+LOTS = """
+const S=require(process.argv[1]),fs=require('fs'),J=n=>JSON.parse(fs.readFileSync(process.argv[2]+'/'+n+'.json','utf8')),city=J('index'),book=J('addresses').streets;
+const near=at=>S.join(city,S.around(city,at).map(n=>[n,J(n)]),at),names=l=>l.names.flatMap(n=>n.numbers.map(x=>x+' '+n.street)).sort();
+const a=S.find(book,'96 kingsridge road')[0],m=near(a.at),lot=S.lotOf(m,a.number,a.street),p=S.seat(m,lot),f=S.toLot(p),ring=lot.rings[0].map(f);
+const yard=S.yards(ring,{front:4.5,rear:7,left:1.2,right:1.2},lot.w,lot.area/lot.w),[l,r,z]=S.room(yard,8,14),mid=(l+r)/2,on=(x0,z0,x1,z1)=>{const u=S.under(m,p,[x0,z0,x1,z1]);return{lots:u.lots.filter(q=>q.area>1).flatMap(q=>names(q.lot)).sort(),sum:u.lots.reduce((s,q)=>s+q.area,0)+u.off,off:u.off}};
+console.log(JSON.stringify({w:lot.w,area:lot.area,listed:[a.w,a.area],names:names(lot),zones:lot.zones.map(z=>z[0]),drawn:Math.abs(S.area(lot.rings[0])),yard:Math.abs(S.area(yard)),inside:[[l,z-14],[l+8,z-14],[l+8,z],[l,z]].every(([x,y])=>S.inside(ring,x,y)),
+ home:on(mid-4,z-14,mid+4,z),wide:on(-24,-16,24,-6),street:on(-4,p.curb+1,4,p.curb+5),at:names(S.lotAt(m,S.onMap(p,0,-15),5)),big:(b=>S.lotOf(near(b.at),b.number,b.street).area)(S.find(book,'400 bayfield street')[0])}));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_a_building_knows_which_lots_it_stands_on():
+    out = json.loads(subprocess.run(["node", "-e", LOTS, str(DATA_DIR.parent / "static" / "surroundings.js"), str(DATA_DIR / "barrie" / "map")],
+                                    capture_output=True, text=True, check=True).stdout)
+    me, beside = "96 Kingsridge Road", {"94 Kingsridge Road", "98 Kingsridge Road"}
+    assert out["names"] == out["at"] == [me] and out["zones"] == ["R2"]
+    assert [out["w"], out["area"]] == out["listed"] == [16, 641]  # the address list and the map give one size
+    assert out["drawn"] == pytest.approx(641, rel=0.01)
+    assert out["yard"] < out["drawn"] * 0.75 and out["inside"]  # setbacks come off the real outline
+    assert out["home"]["lots"] == [me] and out["home"]["off"] < 1
+    assert {me, *beside} <= set(out["wide"]["lots"])  # 48 m across covers the neighbours too
+    assert out["wide"]["sum"] == pytest.approx(480, rel=0.01)  # each square metre is counted once
+    assert out["street"]["lots"] == [] and out["street"]["off"] == pytest.approx(32, rel=0.01)
+    assert out["big"] > 70_000  # a large property is counted whole
+    # What the page says the most is for that lot, and what it is limited by.
+    r2 = feasibility(B.zones["R2"], Site(lot_area_m2=641, frontage_m=16, depth_m=641 / 16))
+    assert r2["max_units"] == 4 and r2["binding"] == ["Units per lot"]
+
+
 def test_city_map_files_agree():
     folder = DATA_DIR / "barrie" / "map"
     read = lambda n: json.loads((folder / f"{n}.json").read_text(encoding="utf-8"))
@@ -197,6 +226,18 @@ def test_city_map_files_agree():
     # City Hall and a house: the zone comes with the address, so it needs neither the map nor the model.
     zone = lambda street, n: [zones[z][0] for a in book["streets"][street] if a[0] == n for z in a[3]]
     assert zone("Collier Street", "70") == ["C1-2"] and zone("Edgehill Drive", "206") == ["R2"]
+    # A property is in every tile it touches, with one number, one size and the same addresses and zones as the list.
+    lots, filed = {}, {}
+    for n in city["tiles"]:
+        t = read(n)
+        for l in t["lots"]:
+            facts = l[4:6], [t["zones"][z] for z in l[6]], {(t["names"][s], x) for s, *numbers in l[7] for x in numbers}
+            assert lots.setdefault(l[0], facts) == facts and l[4] > 0 and l[5] > 0 and len(l[8]) >= 6
+            filed.update(dict.fromkeys(facts[2], facts))
+    assert len(lots) > 50_000
+    listed = {(s, a[0]): a for s, rows in book["streets"].items() for a in rows}
+    assert set(filed) <= set(listed) and len(filed) / len(listed) > 0.995  # the rest are highway ramps and land past the map
+    assert all(listed[k][4:6] == size and all(zones[z] in zoned for z in listed[k][3]) for k, (size, zoned, _) in filed.items())
     # Most addresses are in a zone the calculator covers.
     known = {z["code"] for z in B.zones.values()} | {z["base"] for z in B.zones.values()}
     assert sum(any(zones[z][0].removesuffix("-WS") in known for z in a[3]) for a in places) / len(places) > 0.85
