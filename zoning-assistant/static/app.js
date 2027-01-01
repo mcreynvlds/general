@@ -181,7 +181,7 @@ function model(){
   const n=Model.set({kind:"site",...g,bare:off,edge:Zoning.strips(zone,site(),cars),road:val("private_road_m"),grip:!c,where:g.rings?brief(F?.lots.length?F.lots:[prop]):"",real:P?{map,place,gone}:null,wait,maxHText:val("max_height_m")?`${f(g.maxH)} m height limit`:`${plural(res.storeys||0,"storey")} fit`,b,cars:Math.min(cars,400),wText:`${f(g.w)} m`,dText:`${f(g.d)} m`,text:c?`${p.units?plural(p.units,"home")+", ":""}${plural(b?.st??0,"storey")}`:own?`${f(own.w)} by ${f(own.d)} m`:plural(res.max_units||0,"home")});
   $("credit").textContent=P?map.credit:"";$("drawn").classList.toggle("map",!!(P&&map.credit));
   built(g,F,n,cars);
-  $("how").textContent=(b?`${P?"Drag the building to move it"+(c?"":", or its dot to resize it"):c?"":"Drag the dot to resize the building"}. `.replace(/^\. /,""):P?"Drag the lot to move it. ":"")+(wide.matches?"Ctrl + drag to pan.":"");
+  $("how").textContent=(b?`${P?"Drag the building to move it"+(c?"":", or its dot to resize it"):c?"":"Drag the dot to resize the building"}. `.replace(/^\. /,""):P?"Drag the lot to move it. ":"")+"Ctrl + drag to pan.";
   $("mapnote").textContent=!P?wait?"Loading the map…":map?"":"A made-up street, drawn at true scale.":`Real buildings and streets. ${gone.length?`${gone.length===1?"One building stands":gone.length+" buildings stand"} on this spot and ${gone.length===1?"is":"are"} left out of the view. `:""}${map.guessed?`${f(map.guessed)} of ${f(map.buildings.length)} buildings have no height on record and are drawn 6 m tall. `:""}${map.zoning?`Zones, addresses and lot sizes are the City's, downloaded ${day(map.zoning.downloaded)}. ${map.zoning.credit}`:"No zoning map comes with this one, so pick the zone yourself."}`;
 }
 
@@ -518,29 +518,21 @@ $("copy").onclick=async()=>{
   setTimeout(()=>$("copy").textContent="Copy summary with citations",1800)};
 
 // Sections of the page, kept in the address so each can be linked to.
-const wide=matchMedia("(min-width:941px)"),MODES=["site","ask","check","policy"];
-// On phones the model moves in beside the controls of the open section. Wide screens keep it in its own column.
-function seat(){const s=$("stage"),lead=!wide.matches&&document.querySelector(`#p-${mode} .lead`);if(lead){if(s.parentNode!==lead)lead.prepend(s)}else if(s.parentNode!==document.body)document.querySelector("main").before(s);s.hidden=!wide.matches&&!lead;
-  // Light and dark goes in with the map's other options there, and stays in the header where there's no map.
-  const t=$("theme"),to=lead&&gl?"options":"";if(to!==(t.parentNode.id||""))to?$("sunbar").before(t):$("fold").before(t);options(false)}
-// The button that opens the map's options on small screens.
-function options(on){$("stage").classList.toggle("opts",on);$("opt").setAttribute("aria-expanded",String(on));$("opt").setAttribute("aria-label",on?"Close map options":"Map options")}
+const MODES=["site","ask","check","policy"];
 function route(){
   const was=mode,m=location.hash.slice(1);mode=MODES.includes(m)?m:"site";document.body.dataset.mode=mode;
   for(const x of MODES)$("p-"+x).hidden=x!==mode;for(const a of $("nav").children)a.hash==="#"+mode?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");
   $("layers").children[0].hidden=mode==="policy";
   if(was!==mode){document.querySelector("main").scrollTop=0;scrollTo(0,0)}
-  seat();if(res){if(mode==="site")section();if((was==="policy")!==(mode==="policy"))setView("3d");model()}
+  if(res){if(mode==="site")section();if((was==="policy")!==(mode==="policy"))setView("3d");model()}
 }
 addEventListener("hashchange",route);
 
-// The panel can be folded away on wide screens. It always starts open.
+// The panel can be folded away. It always starts open.
 function fold(on){document.body.classList.toggle("folded",on);$("fold").setAttribute("aria-expanded",String(!on));for(const a of["aria-label","title"])$("fold").setAttribute(a,on?"Show the panel":"Hide the panel")}
 $("fold").onclick=()=>fold(!document.body.classList.contains("folded"));fold(false);
 
 // Model controls.
-$("opt").onclick=()=>{options(!$("stage").classList.contains("opts"));model()};
-addEventListener("keydown",e=>{if(e.key==="Escape"&&$("stage").classList.contains("opts")){options(false);model();$("opt").focus()}});
 const setView=v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v));if(gl)Model.view(v)};
 $("views").onclick=e=>e.target.dataset.v&&setView(e.target.dataset.v);
 $("layers").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(on));Model.show({[b.dataset.l]:on})};
@@ -550,16 +542,15 @@ let playing=0;const PLAY="M7 4v14l11-7Z",STOP="M6 5h4v12H6ZM13 5h4v12h-4Z",face=
 const halt=()=>{cancelAnimationFrame(playing);playing=0;face()};
 $("play").onclick=()=>{if(playing)return halt();let t=+$("hour").value>=19?6:+$("hour").value,last=performance.now();const step=now=>{t+=(now-last)/1000*1.6;last=now;if(t>=20){$("hour").value=20;sun();return halt()}$("hour").value=t;sun();playing=requestAnimationFrame(step)};playing=requestAnimationFrame(step);face()};
 $("hour").oninput=()=>{if(playing)halt();sun()};$("season").onchange=sun;
-wide.addEventListener("change",()=>{seat();model()});
 // The controls change width when the typeface arrives, and the model's labels keep clear of them.
 document.fonts?.ready.then(()=>{if(res)model()});
 Theme.watch(t=>{const to=t==="dark"?"light":"dark";for(const a of["aria-label","title"])$("theme").setAttribute(a,`Switch to ${to} mode`)});$("theme").onclick=Theme.toggle;
-gl=!!self.THREE&&Model.init($("stage"),{wheel:()=>wide.matches,floats:()=>[...["views","tools","layers","sunbar","drawn","combo","miss","opt","options"].map($),...document.querySelectorAll(".id,#theme,#fold")],view:v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v))},place:at=>Surroundings.nearest(map,at),move:drop,away:on=>{$("home").hidden=!on},turn:az=>$("needle").setAttribute("transform",`rotate(${az.toFixed(1)} 15 15)`),
+gl=!!self.THREE&&Model.init($("stage"),{floats:()=>[...["views","tools","layers","sunbar","drawn","combo","miss"].map($),...document.querySelectorAll(".id,#theme,#fold")],view:v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v))},place:at=>Surroundings.nearest(map,at),move:drop,away:on=>{$("home").hidden=!on},turn:az=>$("needle").setAttribute("transform",`rotate(${az.toFixed(1)} 15 15)`),
   over:(x,z)=>{const l=Surroundings.lotAt(map,Surroundings.onMap(place,x,z),12);return l&&{id:l.id,dir:l.dir,rings:l.rings.map(r=>r.map(Surroundings.toLot(place))),text:called([l])||"No address on file"}},
   hold:()=>{held=[own,at]},undo:()=>{[own,at]=held;model()},
   // The corner being dragged. The opposite one, at the street, stays where it is.
   resize:(x,z)=>{if(!form)return;const r=v=>Math.max(4,Math.min(200,Math.round(v*2)/2)),{x0,z1}=form;own={w:r(x-x0),d:r(z1-z),b:own?.b||form};at={x:x0+own.w/2,z:z1-own.d/2};model()}});
-if(!gl){$("nogl").hidden=false;for(const i of["views","tools","layers","sunbar","drawn","opt"])$(i).hidden=true}else{face();sun()}
+if(!gl){$("nogl").hidden=false;for(const i of["views","tools","layers","sunbar","drawn"])$(i).hidden=true}else{face();sun()}
 
 const day=d=>/^\d{4}-\d\d-\d\d$/.test(d)?new Date(d+"T12:00").toLocaleDateString("en-CA",{year:"numeric",month:"long",day:"numeric"}):d;
 function pick(slug,saved){
@@ -582,8 +573,11 @@ function pick(slug,saved){
 $("muni").onchange=e=>pick(e.target.value);
 const hot=self.claude?.hot;
 hot?.snapshot?.(()=>B?{slug:B.slug,doors,zone:zone?.code,history,where:$("where").value,place,at:map?.at,what,lot:prop?.id,own,shift:at,spot,v:Object.fromEntries([...document.querySelectorAll("input:not([type=file]),select,textarea")].map(e=>[e.id,e.type==="checkbox"?e.checked:e.value]))}:{});
+// Where the page only says to use a computer (see #small), nothing is fetched until there's room for it.
+const cramped=matchMedia("(max-width:759px),(max-height:459px) and (pointer:coarse)");
 async function start(saved){
   route();
+  while(cramped.matches)await new Promise(r=>cramped.addEventListener("change",r,{once:true}));
   try{const r=await fetch("bylaws.json");if(!r.ok)throw Error();all=await r.json()}catch{for(const e of document.querySelectorAll(".stat"))e.textContent="The bylaw data didn't load. Refresh to try again.";return}
   $("muni").replaceChildren(...all.map(b=>h("option",{value:b.slug},b.name)));$("muni").hidden=all.length<2;
   pick(saved?.slug,saved?.v?saved:null);

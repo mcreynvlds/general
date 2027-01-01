@@ -48,6 +48,7 @@
 - **Accuracy:** launch gates are in [metrics](5-success-metrics.md).
 - **Speed:** calculator results in under 1 second. Measured: 5,000 lots in about 0.4 s of engine time. AI answer time has not been measured.
 - **Privacy:** questions go to the Claude API and may contain addresses or deal details. Say so before launch. The server stores no questions. Files a person adds stay in their browser; only the passages that match a question are sent.
+- **Screens:** desktop only, in windows 760 px or wider. Phones get a page that says to use a computer, and load no map or bylaw data.
 - **Accessibility:** WCAG 2.1 AA is the target; a full audit has not been done.
 - **Security:** there is no login or rate limit, so do not expose it publicly as is. Each question costs money.
 

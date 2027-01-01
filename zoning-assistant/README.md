@@ -26,7 +26,7 @@ A zoning feasibility assistant. Ask a zoning bylaw questions in plain English, a
 
 ## Run it
 
-Needs Python 3.10 or later.
+Needs Python 3.10 or later. The page is for computers: phones, and windows under 760 px wide, get a note saying so.
 
 ```
 cd zoning-assistant

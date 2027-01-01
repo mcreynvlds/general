@@ -66,6 +66,8 @@ def test_split_sections_skips_contents_and_merges_repeats():
 def test_page_and_bylaws():
     page = web.get("/").text
     assert re.search(r"<h1 class=\"id\"><svg [^>]*aria-label=\"Homebase\"", page)  # the logo
+    small = re.search(r"@media(.+)\{body\{overflow:auto\}#stage", page)[1]  # too small for the app: the page and the script agree when
+    assert f'cramped=matchMedia("{small}")' in web.get("/app.js").text
     reader = web.get("/library.js").text  # loads the PDF scripts only when a file is added
     for name in server.SCRIPTS:
         assert (name.rpartition("/")[2] in reader if "/pdf." in name else f'src="{name}"' in page) and web.get(f"/{name}").status_code == 200, name

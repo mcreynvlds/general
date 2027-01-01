@@ -16,6 +16,7 @@
 | Rules about space on the lot | Measured with simple shapes, asking three short questions about the site | Listing them as unmeasured, or asking for a site plan | The count is an estimate that a real layout can miss slightly | Site plans can be uploaded |
 | Lot shape | Real outline in the model; a rectangle of the same area and frontage in the count | Real outline in both | The count can be off on irregular and corner lots | A planner finds real lots where the count is wrong because of their shape |
 | Showing the result | 3D massing model inside the zoning envelope, with a section drawing | Numbers and tables only | A realistic building can look like an approved design, so it is labelled illustrative | People treat the drawing as a design |
+| Screens | Desktop only, from 760 px wide. Anything smaller gets a page that says to use a computer | A phone layout | No quick look-ups on site or in a meeting from a phone | Interviews show people need an answer while standing on the lot |
 | Stack | Python, one HTML page, three.js for the model, JSON files | React, database | No accounts or saved projects | Pilots need them |
 
 ## The central tension: useful or safe

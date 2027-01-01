@@ -333,7 +333,7 @@ float lowered(vec4 b) {
     const y = .3, zf = 1.4, xr = right + 1.6, h = s.w / 2;
     g.add(lines([-h, y, zf, h, y, zf, -h, y, zf - .8, -h, y, zf + .8, h, y, zf - .8, h, y, zf + .8, xr, y, -d, xr, y, 0, xr - .8, y, -d, xr + .8, y, -d, xr - .8, y, 0, xr + .8, y, 0], P.ink, {over: true, opacity: .85}));
     label(0, y, zf, s.wText, "dim"); label(xr, y, -d / 2, R ? `${Math.round(d * 2) / 2} m` : s.dText, "dim"); if (b) label((b.x0 + b.x1) / 2, b.top + 1.2, (b.z0 + b.z1) / 2, s.text, "sub");
-    if (s.where || s.real?.place.street) {label(0, .1, s.real?.place.off ?? 7, s.where || s.real.place.street, "dim at"); tags.at(-1).street = true}
+    if (s.where || s.real?.place.street) {label(0, .1, s.real?.place.off ?? 7, s.where || s.real.place.street, "dim"); tags.at(-1).street = true}
     tags.sort((p, q) => q.e.matches(".sub") - p.e.matches(".sub"));
     const top = Math.max(b?.top ?? 0, show.envelope ? s.maxH || 0 : 0, 5);
     return {r: Math.max(20, Math.hypot(w + 6, d + 8) * .53, top * 1.15), t: [0, top * .34, -d / 2 + 1], box: [Math.min(lx, b?.x0 ?? 0) - 1, 0, Math.min(-d, b?.z0 ?? 0) - 1, Math.max(right + 2, b?.x1 ?? 0) + 1, top, Math.max(3, b?.z1 ?? 0)], drawn};
@@ -361,13 +361,11 @@ float lowered(vec4 b) {
   // Full sharpness up to about 4.5 million pixels, then a little less, so very large windows stay smooth.
   const sharp = () => renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1, Math.max(1, Math.sqrt(4.5e6 / Math.max(1, host.clientWidth * host.clientHeight)))));
   // Where the overlaid controls sit, so framing and labels can avoid them.
-  // Which labels show depends on the view, so their widths are measured again.
-  function look(v) {view = v; host.dataset.view = v; for (const t of tags) t.w = null}
   function measure() {
     const s = host.getBoundingClientRect(), rs = hooks.floats().map(e => e.getBoundingClientRect()).filter(r => r.width), mid = s.top + s.height / 2;
     floats = rs.map(r => [(r.left + r.right) / 2 - s.left, (r.top + r.bottom) / 2 - s.top, r.width / 2 + 2, r.height / 2 + 2]);
-    // Large screens frame the lot below the toolbar; on phones only its corners reach up beside it.
-    const small = s.width < 560 || s.height < 340; safe = [small ? 46 : 26 + Math.max(0, ...rs.filter(r => r.bottom < mid).map(r => Math.min(r.bottom - s.top, 78))), (small ? 4 : 12) + Math.max(0, ...rs.filter(r => r.top > mid).map(r => s.bottom - r.top))];
+    // The lot is framed below the toolbar; in a short window only its corners reach up beside it.
+    const small = s.height < 340; safe = [small ? 46 : 26 + Math.max(0, ...rs.filter(r => r.bottom < mid).map(r => Math.min(r.bottom - s.top, 78))), (small ? 4 : 12) + Math.max(0, ...rs.filter(r => r.top > mid).map(r => s.bottom - r.top))];
   }
   function draw() {
     if (!renderer || !data) return;
@@ -380,7 +378,7 @@ float lowered(vec4 b) {
     Object.assign(goal, {fov: v.fov, x: t[0] + pan[0], y: t[1], z: t[2] + pan[1]});
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     // Nearest distance at which every corner of the box lands clear of the controls.
-    const a = goal.az * Math.PI / 180, e = goal.el * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), tv = half * (h - safe[0] - safe[1]) / h, th = half * (w - (w < 560 ? 28 : 56)) / h;
+    const a = goal.az * Math.PI / 180, e = goal.el * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), tv = half * (h - safe[0] - safe[1]) / h, th = half * (w - 56) / h;
     let D = 0;
     for (const x of [x0 - t[0], x1 - t[0]]) for (const y of [y0 - t[1], y1 - t[1]]) for (const z of [z0 - t[2], z1 - t[2]]) {
       const near = x * sa * ce + y * se + z * ca * ce, right = x * ca - z * sa, up = -x * sa * se + y * ce - z * ca * se;
@@ -447,7 +445,7 @@ float lowered(vec4 b) {
   }
 
   function init(el, h) {
-    host = el; hooks = h; layer = el.querySelector(".labels"); handle = el.querySelector(".grip"); host.dataset.view = view;
+    host = el; hooks = h; layer = el.querySelector(".labels"); handle = el.querySelector(".grip");
     try {renderer = new T.WebGLRenderer({antialias: true, powerPreference: "high-performance"})} catch {renderer = null; return false}
      renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFSoftShadowMap;
     const c = renderer.domElement; c.setAttribute("aria-hidden", "true"); el.prepend(c);
@@ -511,7 +509,7 @@ float lowered(vec4 b) {
     c.addEventListener("pointermove", e => {
       const p = fingers.get(e.pointerId); if (!p) {if (e.pointerType === "mouse") host.classList.toggle("grab", held(e) !== null); return} if (fingers.size > 1 || gap) return; if (carry) return haul(e);
       const dx = e.clientX - p[0], dy = e.clientY - p[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (sliding) return slide(dx, dy);
-      if (view !== "3d") {look("3d"); if (goal.el > 80) goal.el = 60; aim(); hooks.view?.("3d")}
+      if (view !== "3d") {view = "3d"; if (goal.el > 80) goal.el = 60; aim(); hooks.view?.("3d")}
       goal.az -= dx * .32; goal.el = clamp(goal.el + (e.pointerType === "touch" ? 0 : dy * .25), 10, 80); cur.az = goal.az; cur.el = still.matches ? goal.el : cur.el; wake();
     });
     for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {fingers.delete(e.pointerId); if (!carry) host.classList.remove("moving"); if (sliding && !fingers.size) {sliding = false; sunlight()} if (carry?.id === e.pointerId) letGo(t === "pointerup")});
@@ -527,7 +525,7 @@ float lowered(vec4 b) {
     // Safari reports a trackpad pinch as its own gesture, and would zoom the whole page.
     let scale = 1; c.addEventListener("gesturestart", e => {e.preventDefault(); scale = e.scale});
     c.addEventListener("gesturechange", e => {e.preventDefault(); if (!gap && e.scale > 0) {api.zoom(scale / e.scale); scale = e.scale}});
-    c.addEventListener("wheel", e => {if (!e.ctrlKey && !hooks.wheel()) return; e.preventDefault();
+    c.addEventListener("wheel", e => {e.preventDefault();
       // Browsers report lines or pixels, and a trackpad pinch as a wheel with Ctrl held and small steps.
       const by = clamp(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), -160, 160); api.zoom(Math.exp(by * (e.ctrlKey && Math.abs(by) < 50 ? .01 : .0014)))}, {passive: false});
     // The dot on the rear corner of the building resizes it.
@@ -543,7 +541,7 @@ float lowered(vec4 b) {
   const api = {
     init, centre, turn(d) {goal.az += d; if (data) aim(); wake()}, sun: o => {Object.assign(light, o); return renderer ? sunlight() : 0},
     set(d) {const first = !data || data.kind !== d.kind || !data.real !== !d.real; if (first || data.real?.place !== d.real?.place) {pan = [0, 0]; hooks.away?.(false)} data = d; if (first) zoom = base(); const n = draw(); if (renderer && !frozen) sunlight(); return n},
-    view(v) {look(v); zoom = base(); pan = [0, 0]; hooks.away?.(false); const a = VIEWS[v]; goal.az = a.az + Math.round((cur.az - a.az) / 360) * 360; goal.el = a.el; if (data) aim(); wake()},
+    view(v) {view = v; zoom = base(); pan = [0, 0]; hooks.away?.(false); const a = VIEWS[v]; goal.az = a.az + Math.round((cur.az - a.az) / 360) * 360; goal.el = a.el; if (data) aim(); wake()},
     zoom(f) {zoom = clamp(zoom * f, .45, data?.real ? 7 : 2); aim(); wake()}, show(o) {Object.assign(show, o); draw()},
     get state() {return {raf, tris: renderer?.info.render.triangles, calls: renderer?.info.render.calls}},
   };
