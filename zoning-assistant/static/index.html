@@ -28,6 +28,9 @@ select{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 #fold{display:none}
 @media(min-width:941px){body.folded{--w:0px}#fold{display:grid}nav,main{transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}.folded :is(nav,main){transform:translateX(100%);visibility:hidden}}
 
+/* Stacked screens keep these controls behind one button. Wide ones show them on the map. */
+#opt{display:none}#options{display:contents}
+
 /* header */
 .id{position:fixed;z-index:5;left:20px;top:20px;height:52px;padding:0 18px;display:grid;place-items:center;border-radius:18px;isolation:isolate}.id svg{display:block;height:32px;width:auto}
 /* A pane of glass behind the logo: the map blurs through it, light falls across it at an angle, and the grain frosts it. */
@@ -37,7 +40,7 @@ select{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 .stat{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);line-height:1.35}.stat::before{content:"";width:8px;height:8px;border-radius:50%;background:#f0a020;flex:none}.stat:empty{display:none}
 nav{position:fixed;z-index:5;right:0;top:0;width:var(--p);height:64px;display:flex;justify-content:space-between;padding:0 28px;background:var(--bg);border:solid var(--line);border-width:0 0 1px 1px}nav a{display:grid;place-items:center;position:relative;color:var(--mute);text-decoration:none;font-weight:550;font-size:15px;white-space:nowrap}
 nav a:hover,nav a[aria-current]{color:var(--ink)}nav a[aria-current]::after{content:"";position:absolute;inset:auto 0 -1px;height:4px;background:var(--ink)}nav svg,nav i{display:none}nav b,nav i{font-weight:inherit;font-style:normal}
-#theme,#fold,.float{background:var(--glass);box-shadow:var(--lift);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4)}
+#theme,#fold,#opt,.float{background:var(--glass);box-shadow:var(--lift);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4)}
 #theme,#fold{position:fixed;z-index:5;top:20px;right:calc(var(--w) + 84px);width:52px;height:52px;border:0;border-radius:50%;place-items:center;padding:0}#fold{right:calc(var(--w) + 20px)}#theme{display:grid}:is(#theme,#fold):hover{background:var(--bg)}#theme *{transition:transform .45s cubic-bezier(.3,1.4,.5,1),opacity .25s;transform-origin:12px 12px}#theme .rays{opacity:0;transform:rotate(-60deg) scale(.5)}#theme .disc{transform:scale(1.55)}#theme .bite{transform:translate(0,0)}[data-look=dark] #theme .rays{opacity:1;transform:none}[data-look=dark] #theme .disc{transform:none}[data-look=dark] #theme .bite{transform:translate(9px,-9px)}
 
 /* model */
@@ -127,23 +130,30 @@ dialog{border:0;border-left:1px solid var(--line);padding:0;background:var(--bg)
 html,body{height:auto}body{overflow:visible;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 /* Nothing is see-through here, because blurring behind moving content is slow on phones. */
 .id::before{--pane:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}
-#theme,.float,#combo,#miss{--glass:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
-.id{position:absolute;z-index:12;left:12px;top:12px;height:46px;padding:0 14px;border-radius:16px}.id svg{height:27px}#theme{position:absolute;z-index:12;top:12px;right:12px;width:46px;height:46px}
+#theme,#opt,.float,#combo,#miss{--glass:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+.id{position:absolute;z-index:12;left:12px;top:12px;height:46px;padding:0 14px;border-radius:16px}.id svg{height:27px}#theme,#opt{position:absolute;z-index:12;top:12px;right:12px;width:46px;height:46px}
+#opt{z-index:2;display:grid;place-items:center;padding:0;border:0;border-radius:50%}#opt .shut,.opts #opt .set{display:none}.opts #opt .shut{display:block}
+/* The card takes the address box's place, so the building stays in view while the sun moves. */
+#options{display:none;position:absolute;z-index:1;right:12px;bottom:38px;width:min(440px,100% - 24px);padding:5px;gap:4px;grid-template-columns:minmax(0,1fr) auto;border-radius:28px;background:var(--bg);box-shadow:var(--lift)}.opts #options{display:grid;align-items:center}.opts #find1{display:none}
+#options>*{position:static;background:none!important;box-shadow:none}#views button{flex:1}#sunbar{grid-column:1/-1;border-top:1px solid var(--line);border-radius:0}
 nav{z-index:20;inset:auto 0 0;width:auto;height:auto;padding:0 max(4vw - 14px,2px) env(safe-area-inset-bottom,0px);border-width:1px 0 0}nav a{flex:1;align-content:center;gap:3px;height:60px;font-size:12.5px;line-height:1.2}nav a[aria-current]::after{inset:-1px 14px auto}nav svg,nav i{display:block}nav b{display:none}
 /* The model sits inside the controls it belongs to, so the browser itself pins it there and lets it scroll away after them. */
 .lead{display:grid;gap:30px;grid-template-columns:minmax(0,1fr)}#stage{position:relative;inset:auto;z-index:10;height:clamp(350px,52svh,580px);margin:0 calc(-1*max(4vw,16px)) -14px}#stage canvas{touch-action:pan-y}
 /* The strip under the map that carries the credit. */
 #stage::after{content:"";position:absolute;inset:auto 0 0;height:26px;background:var(--bg);border-top:1px solid var(--line);pointer-events:none}
 main{position:static;width:auto;border:0;overflow:visible}main>section{padding:0 max(4vw,16px) 40px;gap:36px}
-#views{left:12px;bottom:152px}#tools{right:12px;top:68px;padding:1px}#sunbar{left:12px;right:12px;bottom:38px;min-height:46px;gap:8px;padding-right:16px}#play{width:46px;height:46px}#layers,#drawn:not(.map),#how{display:none}
-#seek{display:contents}#find1{position:absolute;z-index:1;left:12px;right:12px;bottom:92px}#miss{font-size:14px;line-height:1.35;padding-left:14px;gap:4px 8px}#stage:has(#nogl:not([hidden])) #find1{bottom:38px}#drawn{position:absolute;z-index:1;inset:auto 0 0;margin:0;padding:0 30px 4px;justify-content:center;font-size:11px;color:var(--mute);background:none}
+#tools{right:12px;top:68px;padding:1px}#sunbar{min-height:50px;gap:8px;padding:2px 14px 0 0}#play{width:46px;height:46px}#layers,#drawn:not(.map),#how{display:none}
+#seek{display:contents}#find1{position:absolute;z-index:1;left:12px;right:12px;bottom:38px}#miss{font-size:14px;line-height:1.35;padding-left:14px;gap:4px 8px}#drawn{position:absolute;z-index:1;inset:auto 0 0;margin:0;padding:0 8px 4px;justify-content:center;font-size:11px;color:var(--mute);background:none}
 #nogl{inset:0 0 30px}
 #p-ask{padding-top:82px;min-height:calc(100svh - 72px)}
 /* While typing, give the keyboard room: the model scrolls away and the tab bar hides. */
 body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{display:none}
 }
 @media(max-width:940px) and (min-height:700px){#stage{position:sticky;top:0}body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) #stage{position:relative}}
-@media(max-width:599px){.tag3:is(.sub,.add,.cut){display:none}.seg button{padding:0 13px;font-size:14px}#tools .z{display:none}#season{font-size:14px}#clock{width:auto;min-width:62px;font-size:14px}#count{font-size:112px}#gain{font-size:84px}dialog{width:100%;height:auto;max-height:86svh;margin:auto 0 0;border:0}dialog>div{padding:24px 16px}}
+/* Fingers turn and zoom the map, so touch screens only get the button that goes back to the lot, and only when it's needed. */
+@media(max-width:599px),(max-width:940px) and (pointer:coarse){#tools>:not(#home),#tools:has(#home[hidden]){display:none}}
+/* Small maps label the building and its address. Lot sizes show in the plan, and the height limit from the street. */
+@media(max-width:599px){.tag3:is(.add,.cut),#stage:not([data-view=plan]) .tag3.dim:not(.at),#stage:not([data-view=street]) .tag3.acc{display:none}.seg button{padding:0 13px;font-size:14px}#season{font-size:14px}#clock{width:auto;min-width:62px;font-size:14px}#count{font-size:112px}#gain{font-size:84px}dialog{width:100%;height:auto;max-height:86svh;margin:auto 0 0;border:0}dialog>div{padding:24px 16px}}
 @media(max-width:350px){.pick{gap:6px}.pick label{padding:0 9px;gap:7px}}
 @media(max-height:480px){.tag3:is(.sub,.add,.cut){display:none}}
 @media(prefers-reduced-transparency:reduce){:root{--glass:var(--bg);--pane:var(--bg)}}
@@ -168,7 +178,7 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
   <div class="labels" aria-hidden="true"></div>
   <button class="grip" type="button" hidden aria-label="Building corner. Drag to resize the building, or use the arrow keys."></button>
   <div id="nogl" hidden>The 3D model needs WebGL, which this browser has turned off. Everything else still works.</div>
-  <div class="float seg" id="views" role="group" aria-label="View"><button type="button" data-v="3d" aria-pressed="true">Model</button><button type="button" data-v="plan" aria-pressed="false">Plan</button><button type="button" data-v="street" aria-pressed="false">Street</button></div>
+  <button type="button" id="opt" aria-expanded="false" aria-controls="options"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><g class="set"><path d="M4 8h7M17 8h3M4 16h3M13 16h7"/><circle cx="14" cy="8" r="2.500"/><circle cx="10" cy="16" r="2.500"/></g><path class="shut" d="M6 6l12 12M18 6 6 18"/></svg></button>
   <div class="float" id="tools"><div id="north" role="img" aria-label="North arrow"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><g id="needle"><path d="M15 9 20 25 15 21.500 10 25Z" fill="currentColor"/><text x="15" y="7.500" font-size="9" font-weight="700" text-anchor="middle" fill="currentColor">N</text></g></svg></div>
     <button type="button" id="zin" class="z" aria-label="Zoom in"><svg width="18" height="18" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 2v14M2 9h14"/></svg></button><button type="button" id="zout" class="z" aria-label="Zoom out"><svg width="18" height="18" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 9h14"/></svg></button>
     <button type="button" id="rl" aria-label="Turn left" title="Turn left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3v6h6M5.500 9A8 8 0 1 1 4 14"/></svg></button><button type="button" id="rr" aria-label="Turn right" title="Turn right"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 3v6h-6M18.500 9A8 8 0 1 0 20 14"/></svg></button>
@@ -177,9 +187,12 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
   <div id="seek"><p id="drawn"><span id="how"></span><span id="credit"></span></p>
     <div id="find1" hidden><p id="miss" role="alert"></p>
       <div id="combo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/></svg><input id="address" type="text" role="combobox" aria-label="Address" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search" maxlength="120" placeholder="Enter an address"><button type="button" id="addressb">Find</button><div id="hits" role="listbox" aria-label="Matching addresses" hidden></div></div></div></div>
+  <div id="options">
+  <div class="float seg" id="views" role="group" aria-label="View"><button type="button" data-v="3d" aria-pressed="true">Model</button><button type="button" data-v="plan" aria-pressed="false">Plan</button><button type="button" data-v="street" aria-pressed="false">Street</button></div>
   <div class="float" id="sunbar"><button type="button" id="play" aria-label="Play the day's shadows"></button>
     <select id="season" aria-label="Date for the shadow study"><option value="jun">June 21</option><option value="sep" selected>Sept 21</option><option value="dec">Dec 21</option></select>
     <input type="range" id="hour" min="6" max="20" step="0.25" value="14.5" aria-label="Time of day"><output id="clock" for="hour"></output></div>
+  </div>
 </div>
 
 <main id="panel">

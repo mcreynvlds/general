@@ -520,7 +520,11 @@ $("copy").onclick=async()=>{
 // Sections of the page, kept in the address so each can be linked to.
 const wide=matchMedia("(min-width:941px)"),MODES=["site","ask","check","policy"];
 // On phones the model moves in beside the controls of the open section. Wide screens keep it in its own column.
-function seat(){const s=$("stage"),lead=!wide.matches&&document.querySelector(`#p-${mode} .lead`);if(lead){if(s.parentNode!==lead)lead.prepend(s)}else if(s.parentNode!==document.body)document.querySelector("main").before(s);s.hidden=!wide.matches&&!lead}
+function seat(){const s=$("stage"),lead=!wide.matches&&document.querySelector(`#p-${mode} .lead`);if(lead){if(s.parentNode!==lead)lead.prepend(s)}else if(s.parentNode!==document.body)document.querySelector("main").before(s);s.hidden=!wide.matches&&!lead;
+  // Light and dark goes in with the map's other options there, and stays in the header where there's no map.
+  const t=$("theme"),to=lead&&gl?"options":"";if(to!==(t.parentNode.id||""))to?$("sunbar").before(t):$("fold").before(t);options(false)}
+// The button that opens the map's options on small screens.
+function options(on){$("stage").classList.toggle("opts",on);$("opt").setAttribute("aria-expanded",String(on));$("opt").setAttribute("aria-label",on?"Close map options":"Map options")}
 function route(){
   const was=mode,m=location.hash.slice(1);mode=MODES.includes(m)?m:"site";document.body.dataset.mode=mode;
   for(const x of MODES)$("p-"+x).hidden=x!==mode;for(const a of $("nav").children)a.hash==="#"+mode?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");
@@ -535,6 +539,8 @@ function fold(on){document.body.classList.toggle("folded",on);$("fold").setAttri
 $("fold").onclick=()=>fold(!document.body.classList.contains("folded"));fold(false);
 
 // Model controls.
+$("opt").onclick=()=>{options(!$("stage").classList.contains("opts"));model()};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&$("stage").classList.contains("opts")){options(false);model();$("opt").focus()}});
 const setView=v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v));if(gl)Model.view(v)};
 $("views").onclick=e=>e.target.dataset.v&&setView(e.target.dataset.v);
 $("layers").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(on));Model.show({[b.dataset.l]:on})};
@@ -548,12 +554,12 @@ wide.addEventListener("change",()=>{seat();model()});
 // The controls change width when the typeface arrives, and the model's labels keep clear of them.
 document.fonts?.ready.then(()=>{if(res)model()});
 Theme.watch(t=>{const to=t==="dark"?"light":"dark";for(const a of["aria-label","title"])$("theme").setAttribute(a,`Switch to ${to} mode`)});$("theme").onclick=Theme.toggle;
-gl=!!self.THREE&&Model.init($("stage"),{wheel:()=>wide.matches,floats:()=>[...["views","tools","layers","sunbar","drawn","combo","miss"].map($),...document.querySelectorAll(".id,#theme,#fold")],view:v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v))},place:at=>Surroundings.nearest(map,at),move:drop,away:on=>{$("home").hidden=!on},turn:az=>$("needle").setAttribute("transform",`rotate(${az.toFixed(1)} 15 15)`),
+gl=!!self.THREE&&Model.init($("stage"),{wheel:()=>wide.matches,floats:()=>[...["views","tools","layers","sunbar","drawn","combo","miss","opt","options"].map($),...document.querySelectorAll(".id,#theme,#fold")],view:v=>{for(const b of $("views").children)b.setAttribute("aria-pressed",String(b.dataset.v===v))},place:at=>Surroundings.nearest(map,at),move:drop,away:on=>{$("home").hidden=!on},turn:az=>$("needle").setAttribute("transform",`rotate(${az.toFixed(1)} 15 15)`),
   over:(x,z)=>{const l=Surroundings.lotAt(map,Surroundings.onMap(place,x,z),12);return l&&{id:l.id,dir:l.dir,rings:l.rings.map(r=>r.map(Surroundings.toLot(place))),text:called([l])||"No address on file"}},
   hold:()=>{held=[own,at]},undo:()=>{[own,at]=held;model()},
   // The corner being dragged. The opposite one, at the street, stays where it is.
   resize:(x,z)=>{if(!form)return;const r=v=>Math.max(4,Math.min(200,Math.round(v*2)/2)),{x0,z1}=form;own={w:r(x-x0),d:r(z1-z),b:own?.b||form};at={x:x0+own.w/2,z:z1-own.d/2};model()}});
-if(!gl){$("nogl").hidden=false;for(const i of["views","tools","layers","sunbar","drawn"])$(i).hidden=true}else{face();sun()}
+if(!gl){$("nogl").hidden=false;for(const i of["views","tools","layers","sunbar","drawn","opt"])$(i).hidden=true}else{face();sun()}
 
 const day=d=>/^\d{4}-\d\d-\d\d$/.test(d)?new Date(d+"T12:00").toLocaleDateString("en-CA",{year:"numeric",month:"long",day:"numeric"}):d;
 function pick(slug,saved){

@@ -333,7 +333,7 @@ float lowered(vec4 b) {
     const y = .3, zf = 1.4, xr = right + 1.6, h = s.w / 2;
     g.add(lines([-h, y, zf, h, y, zf, -h, y, zf - .8, -h, y, zf + .8, h, y, zf - .8, h, y, zf + .8, xr, y, -d, xr, y, 0, xr - .8, y, -d, xr + .8, y, -d, xr - .8, y, 0, xr + .8, y, 0], P.ink, {over: true, opacity: .85}));
     label(0, y, zf, s.wText, "dim"); label(xr, y, -d / 2, R ? `${Math.round(d * 2) / 2} m` : s.dText, "dim"); if (b) label((b.x0 + b.x1) / 2, b.top + 1.2, (b.z0 + b.z1) / 2, s.text, "sub");
-    if (s.where || s.real?.place.street) {label(0, .1, s.real?.place.off ?? 7, s.where || s.real.place.street, "dim"); tags.at(-1).street = true}
+    if (s.where || s.real?.place.street) {label(0, .1, s.real?.place.off ?? 7, s.where || s.real.place.street, "dim at"); tags.at(-1).street = true}
     tags.sort((p, q) => q.e.matches(".sub") - p.e.matches(".sub"));
     const top = Math.max(b?.top ?? 0, show.envelope ? s.maxH || 0 : 0, 5);
     return {r: Math.max(20, Math.hypot(w + 6, d + 8) * .53, top * 1.15), t: [0, top * .34, -d / 2 + 1], box: [Math.min(lx, b?.x0 ?? 0) - 1, 0, Math.min(-d, b?.z0 ?? 0) - 1, Math.max(right + 2, b?.x1 ?? 0) + 1, top, Math.max(3, b?.z1 ?? 0)], drawn};
@@ -361,6 +361,8 @@ float lowered(vec4 b) {
   // Full sharpness up to about 4.5 million pixels, then a little less, so very large windows stay smooth.
   const sharp = () => renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1, Math.max(1, Math.sqrt(4.5e6 / Math.max(1, host.clientWidth * host.clientHeight)))));
   // Where the overlaid controls sit, so framing and labels can avoid them.
+  // Which labels show depends on the view, so their widths are measured again.
+  function look(v) {view = v; host.dataset.view = v; for (const t of tags) t.w = null}
   function measure() {
     const s = host.getBoundingClientRect(), rs = hooks.floats().map(e => e.getBoundingClientRect()).filter(r => r.width), mid = s.top + s.height / 2;
     floats = rs.map(r => [(r.left + r.right) / 2 - s.left, (r.top + r.bottom) / 2 - s.top, r.width / 2 + 2, r.height / 2 + 2]);
@@ -445,7 +447,7 @@ float lowered(vec4 b) {
   }
 
   function init(el, h) {
-    host = el; hooks = h; layer = el.querySelector(".labels"); handle = el.querySelector(".grip");
+    host = el; hooks = h; layer = el.querySelector(".labels"); handle = el.querySelector(".grip"); host.dataset.view = view;
     try {renderer = new T.WebGLRenderer({antialias: true, powerPreference: "high-performance"})} catch {renderer = null; return false}
      renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFSoftShadowMap;
     const c = renderer.domElement; c.setAttribute("aria-hidden", "true"); el.prepend(c);
@@ -509,7 +511,7 @@ float lowered(vec4 b) {
     c.addEventListener("pointermove", e => {
       const p = fingers.get(e.pointerId); if (!p) {if (e.pointerType === "mouse") host.classList.toggle("grab", held(e) !== null); return} if (fingers.size > 1 || gap) return; if (carry) return haul(e);
       const dx = e.clientX - p[0], dy = e.clientY - p[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (sliding) return slide(dx, dy);
-      if (view !== "3d") {view = "3d"; if (goal.el > 80) goal.el = 60; aim(); hooks.view?.("3d")}
+      if (view !== "3d") {look("3d"); if (goal.el > 80) goal.el = 60; aim(); hooks.view?.("3d")}
       goal.az -= dx * .32; goal.el = clamp(goal.el + (e.pointerType === "touch" ? 0 : dy * .25), 10, 80); cur.az = goal.az; cur.el = still.matches ? goal.el : cur.el; wake();
     });
     for (const t of ["pointerup", "pointercancel"]) c.addEventListener(t, e => {fingers.delete(e.pointerId); if (!carry) host.classList.remove("moving"); if (sliding && !fingers.size) {sliding = false; sunlight()} if (carry?.id === e.pointerId) letGo(t === "pointerup")});
@@ -541,7 +543,7 @@ float lowered(vec4 b) {
   const api = {
     init, centre, turn(d) {goal.az += d; if (data) aim(); wake()}, sun: o => {Object.assign(light, o); return renderer ? sunlight() : 0},
     set(d) {const first = !data || data.kind !== d.kind || !data.real !== !d.real; if (first || data.real?.place !== d.real?.place) {pan = [0, 0]; hooks.away?.(false)} data = d; if (first) zoom = base(); const n = draw(); if (renderer && !frozen) sunlight(); return n},
-    view(v) {view = v; zoom = base(); pan = [0, 0]; hooks.away?.(false); const a = VIEWS[v]; goal.az = a.az + Math.round((cur.az - a.az) / 360) * 360; goal.el = a.el; if (data) aim(); wake()},
+    view(v) {look(v); zoom = base(); pan = [0, 0]; hooks.away?.(false); const a = VIEWS[v]; goal.az = a.az + Math.round((cur.az - a.az) / 360) * 360; goal.el = a.el; if (data) aim(); wake()},
     zoom(f) {zoom = clamp(zoom * f, .45, data?.real ? 7 : 2); aim(); wake()}, show(o) {Object.assign(show, o); draw()},
     get state() {return {raf, tris: renderer?.info.render.triangles, calls: renderer?.info.render.calls}},
   };
