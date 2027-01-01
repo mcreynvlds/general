@@ -12,8 +12,8 @@
 <style>
 /* The city on the left, the text down the whole right side. The bar under the wordmark also marks the open section.
    Orange belongs to the building and whatever limits it. */
-:root{--p:460px;--w:var(--p);color-scheme:light!important;--bg:#fff;--stage:#eeedeb;--ink:#141414;--mute:#5f5d59;--line:#00000017;--soft:#0000000d;--hover:#0000001a;--field:#fff;--edge:#87847f;--acc:#c23c08;--fill:#ff6a2b;--onacc:#fff;--bar:#0000002b;--good:#1b7343;--bad:#b3261e;--badsoft:#fbe9e5;--glass:#ffffffd9;--lift:0 0 0 1px #0000000f,0 12px 40px -12px #00000038}
-:root[data-look=dark]{color-scheme:dark!important;--bg:#17171a;--stage:#0e0e10;--ink:#f5f4f2;--mute:#adaaa5;--line:#ffffff1c;--soft:#ffffff14;--hover:#ffffff24;--field:#222226;--edge:#7d7b80;--acc:#ff9464;--fill:#ff7a3d;--onacc:#1d0d05;--bar:#ffffff33;--good:#7fd0a0;--bad:#ff937f;--badsoft:#41231d;--glass:#1b1b1fd9;--lift:0 0 0 1px #ffffff1f,0 12px 40px -12px #000000a6}
+:root{--p:460px;--w:var(--p);color-scheme:light!important;--bg:#fff;--stage:#eeedeb;--ink:#141414;--mute:#5f5d59;--line:#00000017;--soft:#0000000d;--hover:#0000001a;--field:#fff;--edge:#87847f;--acc:#c23c08;--fill:#ff6a2b;--onacc:#fff;--bar:#0000002b;--good:#1b7343;--bad:#b3261e;--badsoft:#fbe9e5;--glass:#ffffffd9;--pane:#ffffff70;--shine:#ffffffb3;--rim:#ffffffe6;--lift:0 0 0 1px #0000000f,0 12px 40px -12px #00000038}
+:root[data-look=dark]{color-scheme:dark!important;--bg:#17171a;--stage:#0e0e10;--ink:#f5f4f2;--mute:#adaaa5;--line:#ffffff1c;--soft:#ffffff14;--hover:#ffffff24;--field:#222226;--edge:#7d7b80;--acc:#ff9464;--fill:#ff7a3d;--onacc:#1d0d05;--bar:#ffffff33;--good:#7fd0a0;--bad:#ff937f;--badsoft:#41231d;--glass:#1b1b1fd9;--pane:#2b2b3261;--shine:#ffffff26;--rim:#ffffff40;--lift:0 0 0 1px #ffffff1f,0 12px 40px -12px #000000a6}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{height:100%}
@@ -29,7 +29,11 @@ select{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 @media(min-width:941px){body.folded{--w:0px}#fold{display:grid}nav,main{transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s}.folded :is(nav,main){transform:translateX(100%);visibility:hidden}}
 
 /* header */
-.id{position:fixed;z-index:5;left:28px;top:26px}.id svg{display:block;height:34px;width:auto}
+.id{position:fixed;z-index:5;left:20px;top:20px;height:52px;padding:0 18px;display:grid;place-items:center;border-radius:18px;isolation:isolate}.id svg{display:block;height:32px;width:auto}
+/* A pane of glass behind the logo: the map blurs through it, light falls across it at an angle, and the grain frosts it. */
+.id::before,.id::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none}
+.id::before{background:linear-gradient(115deg,var(--shine),transparent 34%,transparent 58%,var(--shine) 74%,transparent 92%),var(--pane);-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5);box-shadow:inset 0 1px 0 var(--rim),inset 0 0 0 1px var(--shine),0 0 0 1px #0000000a,0 10px 30px -14px #00000040}
+.id::after{opacity:.07;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E")}
 .stat{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);line-height:1.35}.stat::before{content:"";width:8px;height:8px;border-radius:50%;background:#f0a020;flex:none}.stat:empty{display:none}
 nav{position:fixed;z-index:5;right:0;top:0;width:var(--p);height:64px;display:flex;justify-content:space-between;padding:0 28px;background:var(--bg);border:solid var(--line);border-width:0 0 1px 1px}nav a{display:grid;place-items:center;position:relative;color:var(--mute);text-decoration:none;font-weight:550;font-size:15px;white-space:nowrap}
 nav a:hover,nav a[aria-current]{color:var(--ink)}nav a[aria-current]::after{content:"";position:absolute;inset:auto 0 -1px;height:4px;background:var(--ink)}nav svg,nav i{display:none}nav b,nav i{font-weight:inherit;font-style:normal}
@@ -122,8 +126,9 @@ dialog{border:0;border-left:1px solid var(--line);padding:0;background:var(--bg)
 @media(max-width:940px){
 html,body{height:auto}body{overflow:visible;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 /* Nothing is see-through here, because blurring behind moving content is slow on phones. */
+.id::before{--pane:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}
 #theme,.float,#combo,#miss{--glass:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
-.id{position:absolute;z-index:12;left:max(4vw,16px);top:20px}.id svg{height:28px}#theme{position:absolute;z-index:12;top:12px;right:12px;width:46px;height:46px}
+.id{position:absolute;z-index:12;left:12px;top:12px;height:46px;padding:0 14px;border-radius:16px}.id svg{height:27px}#theme{position:absolute;z-index:12;top:12px;right:12px;width:46px;height:46px}
 nav{z-index:20;inset:auto 0 0;width:auto;height:auto;padding:0 max(4vw - 14px,2px) env(safe-area-inset-bottom,0px);border-width:1px 0 0}nav a{flex:1;align-content:center;gap:3px;height:60px;font-size:12.5px;line-height:1.2}nav a[aria-current]::after{inset:-1px 14px auto}nav svg,nav i{display:block}nav b{display:none}
 /* The model sits inside the controls it belongs to, so the browser itself pins it there and lets it scroll away after them. */
 .lead{display:grid;gap:30px;grid-template-columns:minmax(0,1fr)}#stage{position:relative;inset:auto;z-index:10;height:clamp(350px,52svh,580px);margin:0 calc(-1*max(4vw,16px)) -14px}#stage canvas{touch-action:pan-y}
@@ -141,7 +146,7 @@ body:has(main :is(input:not([type=range],[type=checkbox]),textarea):focus) nav{d
 @media(max-width:599px){.tag3:is(.sub,.add,.cut){display:none}.seg button{padding:0 13px;font-size:14px}#tools .z{display:none}#season{font-size:14px}#clock{width:auto;min-width:62px;font-size:14px}#count{font-size:112px}#gain{font-size:84px}dialog{width:100%;height:auto;max-height:86svh;margin:auto 0 0;border:0}dialog>div{padding:24px 16px}}
 @media(max-width:350px){.pick{gap:6px}.pick label{padding:0 9px;gap:7px}}
 @media(max-height:480px){.tag3:is(.sub,.add,.cut){display:none}}
-@media(prefers-reduced-transparency:reduce){:root{--glass:var(--bg)}}
+@media(prefers-reduced-transparency:reduce){:root{--glass:var(--bg);--pane:var(--bg)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
